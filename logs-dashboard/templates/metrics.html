@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Host Metrics - OpenTelemetry Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/dashboard.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="/">📊 OpenTelemetry Dashboard</a>
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link" href="/">Dashboard</a>
+                <a class="nav-link active" href="/metrics">Metrics</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container-fluid mt-4">
+        <div class="row">
+            <div class="col-md-3">
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="card-title">📊 Metrics Overview</h5>
+                    </div>
+                    <div class="card-body">
+                        <div id="metrics-summary">
+                            <div class="text-center">
+                                <div class="spinner-border" role="status">
+                                    <span class="visually-hidden">Loading...</span>
+                                </div>
+                                <p class="mt-2">Loading metrics...</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card mt-3">
+                    <div class="card-header">
+                        <h6>Filter Options</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label for="hostnameFilter" class="form-label">Hostname</label>
+                            <select class="form-select" id="hostnameFilter">
+                                <option value="">All Hosts</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label for="timeRange" class="form-label">Time Range</label>
+                            <select class="form-select" id="timeRange">
+                                <option value="1">Last 1 Hour</option>
+                                <option value="6">Last 6 Hours</option>
+                                <option value="24" selected>Last 24 Hours</option>
+                                <option value="168">Last 7 Days</option>
+                            </select>
+                        </div>
+                        <button class="btn btn-primary btn-sm" onclick="refreshMetrics()">Refresh</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-9">
+                <!-- System Metrics Charts -->
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                <h6>🖥️ CPU Usage Over Time</h6>
+                            </div>
+                            <div class="card-body">
+                                <canvas id="cpuChart" width="400" height="200"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                <h6>💾 Memory Usage Over Time</h6>
+                            </div>
+                            <div class="card-body">
+                                <canvas id="memoryChart" width="400" height="200"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row mt-3">
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                <h6>💽 Disk Usage Over Time</h6>
+                            </div>
+                            <div class="card-body">
+                                <canvas id="diskChart" width="400" height="200"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                <h6>🌐 Network Traffic</h6>
+                            </div>
+                            <div class="card-body">
+                                <canvas id="networkChart" width="400" height="200"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SSD Metrics Section -->
+                <div class="row mt-4">
+                    <div class="col-12">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5>🔧 SSD Metrics</h5>
+                            </div>
+                            <div class="card-body">
+                                <!-- SSD Table -->
+                                <div class="table-responsive mb-4">
+                                    <table class="table table-striped">
+                                        <thead>
+                                            <tr>
+                                                <th>Host</th>
+                                                <th>Device</th>
+                                                <th>Model</th>
+                                                <th>Temp (°C)</th>
+                                                <th>Power Hours</th>
+                                                <th>Wear %</th>
+                                                <th>Health</th>
+                                                <th>Last Updated</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="ssdTable">
+                                            <tr>
+                                                <td colspan="8" class="text-center">
+                                                    <div class="spinner-border" role="status">
+                                                        <span class="visually-hidden">Loading...</span>
+                                                    </div>
+                                                    Loading SSD data...
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <!-- SSD Charts -->
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="card">
+                                            <div class="card-header">
+                                                <h6>🌡️ SSD Temperature Over Time</h6>
+                                            </div>
+                                            <div class="card-body">
+                                                <canvas id="ssdTempChart" width="400" height="200"></canvas>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="card">
+                                            <div class="card-header">
+                                                <h6>⚠️ SSD Wear Level Over Time</h6>
+                                            </div>
+                                            <div class="card-body">
+                                                <canvas id="ssdWearChart" width="400" height="200"></canvas>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/static/js/metrics.js"></script>
+</body>
+</html>

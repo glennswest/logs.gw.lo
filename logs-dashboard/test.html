@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Dashboard API Test</title>
+</head>
+<body>
+    <h1>OpenTelemetry Dashboard API Test</h1>
+    <div id="results"></div>
+
+    <script>
+    console.log('Test page loaded');
+
+    // Simple test without external dependencies
+    async function testAPI() {
+        const results = document.getElementById('results');
+        results.innerHTML = '<p>Testing API...</p>';
+
+        try {
+            console.log('Testing /api/health...');
+            const healthResponse = await fetch('/api/health');
+            const healthData = await healthResponse.json();
+            console.log('Health response:', healthData);
+
+            console.log('Testing /api/stats...');
+            const statsResponse = await fetch('/api/stats');
+            const statsData = await statsResponse.json();
+            console.log('Stats response:', statsData);
+
+            console.log('Testing /api/logs/recent...');
+            const logsResponse = await fetch('/api/logs/recent?hours=1&limit=5');
+            const logsData = await logsResponse.json();
+            console.log('Logs response:', logsData);
+
+            results.innerHTML = `
+                <h3>API Test Results</h3>
+                <p><strong>Health:</strong> ${healthData.status}</p>
+                <p><strong>Logs (24h):</strong> ${statsData.otel_logs_24h}</p>
+                <p><strong>Traces (24h):</strong> ${statsData.otel_traces_24h}</p>
+                <p><strong>Recent logs count:</strong> ${logsData.length}</p>
+                <p style="color: green;"><strong>✅ All API calls successful!</strong></p>
+            `;
+
+        } catch (error) {
+            console.error('API test failed:', error);
+            results.innerHTML = `<p style="color: red;">❌ API test failed: ${error.message}</p>`;
+        }
+    }
+
+    // Run test when page loads
+    testAPI();
+    </script>
+</body>
+</html>

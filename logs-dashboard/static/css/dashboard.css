@@ -1,0 +1,330 @@
+/* OpenTelemetry ClickHouse Dashboard Styles */
+
+:root {
+    --primary-color: #0d6efd;
+    --success-color: #198754;
+    --info-color: #0dcaf0;
+    --warning-color: #ffc107;
+    --danger-color: #dc3545;
+    --dark-color: #212529;
+    --light-color: #f8f9fa;
+}
+
+body {
+    background-color: #f5f6fa;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.navbar-brand {
+    font-weight: 600;
+}
+
+.card {
+    border: none;
+    border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+    transition: transform 0.2s ease-in-out;
+}
+
+.card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.12);
+}
+
+.card-header {
+    background-color: #fff;
+    border-bottom: 1px solid #e9ecef;
+    border-radius: 10px 10px 0 0 !important;
+    font-weight: 600;
+}
+
+.table-responsive {
+    max-height: 400px;
+    overflow-y: auto;
+}
+
+.table th {
+    position: sticky;
+    top: 0;
+    background-color: #fff;
+    border-top: none;
+    font-weight: 600;
+    font-size: 0.875rem;
+    color: #495057;
+    z-index: 10;
+}
+
+.table td {
+    font-size: 0.875rem;
+    vertical-align: middle;
+}
+
+/* Log level badges */
+.log-level-error {
+    background-color: var(--danger-color) !important;
+}
+
+.log-level-warn {
+    background-color: var(--warning-color) !important;
+    color: #000 !important;
+}
+
+.log-level-info {
+    background-color: var(--info-color) !important;
+    color: #000 !important;
+}
+
+.log-level-debug {
+    background-color: var(--success-color) !important;
+}
+
+/* Status indicators */
+#status-indicator {
+    font-size: 0.5rem;
+}
+
+#status-indicator.status-online {
+    color: var(--success-color);
+}
+
+#status-indicator.status-offline {
+    color: var(--danger-color);
+}
+
+#status-indicator.status-connecting {
+    color: var(--warning-color);
+    animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+    0% { opacity: 1; }
+    50% { opacity: 0.5; }
+    100% { opacity: 1; }
+}
+
+/* Statistics cards */
+.card-body h4 {
+    font-weight: 700;
+    font-size: 1.75rem;
+}
+
+.card-body p {
+    font-size: 0.875rem;
+    margin-bottom: 0;
+}
+
+/* Chart container */
+#timelineChart {
+    background-color: #fff;
+    border-radius: 8px;
+}
+
+/* Responsive table cells */
+@media (max-width: 768px) {
+    .table td:nth-child(4) {
+        max-width: 200px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .table td:nth-child(3) {
+        max-width: 100px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+
+/* Loading states */
+.loading {
+    opacity: 0.6;
+    pointer-events: none;
+}
+
+.loading::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 20px;
+    height: 20px;
+    margin: -10px 0 0 -10px;
+    border: 2px solid #ccc;
+    border-radius: 50%;
+    border-top-color: var(--primary-color);
+    animation: spin 1s ease-in-out infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+/* Custom scrollbar */
+.table-responsive::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+.table-responsive::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 3px;
+}
+
+.table-responsive::-webkit-scrollbar-thumb {
+    background: #c1c1c1;
+    border-radius: 3px;
+}
+
+.table-responsive::-webkit-scrollbar-thumb:hover {
+    background: #a8a8a8;
+}
+
+/* Button groups */
+.btn-group-sm .btn {
+    font-size: 0.75rem;
+    padding: 0.25rem 0.5rem;
+}
+
+/* Health status badges */
+.badge {
+    font-size: 0.75rem;
+}
+
+/* Tooltip enhancements */
+.tooltip {
+    font-size: 0.875rem;
+}
+
+/* Card spacing */
+.row .card {
+    margin-bottom: 1rem;
+}
+
+/* Error states */
+.error-state {
+    color: var(--danger-color);
+    text-align: center;
+    padding: 2rem;
+}
+
+.error-state i {
+    font-size: 3rem;
+    margin-bottom: 1rem;
+    opacity: 0.5;
+}
+
+/* Success states */
+.success-state {
+    color: var(--success-color);
+    text-align: center;
+    padding: 2rem;
+}
+
+/* Table row highlighting */
+.table tbody tr:hover {
+    background-color: rgba(0, 123, 255, 0.05);
+}
+
+/* Metric value formatting */
+.metric-value {
+    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+    font-size: 0.875rem;
+}
+
+/* Timestamp formatting */
+.timestamp {
+    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+    font-size: 0.8rem;
+    color: #6c757d;
+}
+
+/* Service badges */
+.service-badge {
+    font-size: 0.75rem;
+    padding: 0.25rem 0.5rem;
+}
+
+/* Duration formatting */
+.duration {
+    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+    font-size: 0.875rem;
+}
+
+/* Message truncation */
+.message-cell {
+    max-width: 300px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.message-cell:hover {
+    overflow: visible;
+    white-space: normal;
+    word-wrap: break-word;
+}
+
+/* Footer spacing */
+.container-fluid {
+    padding-bottom: 2rem;
+}
+
+/* Enhanced tab styling */
+.nav-tabs .nav-link {
+    border: 1px solid transparent;
+    border-bottom-color: transparent;
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+.nav-tabs .nav-link:hover {
+    border-color: #e9ecef #e9ecef #dee2e6;
+}
+
+.nav-tabs .nav-link.active {
+    border-color: #dee2e6 #dee2e6 #fff;
+    background-color: #fff;
+}
+
+/* Host log specific styling */
+.badge.bg-info {
+    background-color: #17a2b8 !important;
+    color: #fff !important;
+}
+
+/* Enhanced log level styling */
+.log-level-fatal {
+    background-color: #000000 !important;
+    color: #fff !important;
+}
+
+.log-level-trace {
+    background-color: #6f42c1 !important;
+    color: #fff !important;
+}
+
+/* Tab content spacing */
+.tab-pane {
+    padding-top: 0.5rem;
+}
+
+.tab-pane .table-responsive {
+    margin-top: 0.5rem;
+}
+
+/* Clickable host links */
+.host-link {
+    transition: all 0.2s ease;
+    cursor: pointer;
+}
+
+.host-link:hover {
+    background-color: #138496 !important;
+    transform: scale(1.05);
+    text-decoration: none !important;
+}
+
+.host-link:focus {
+    box-shadow: 0 0 0 0.2rem rgba(23, 162, 184, 0.25);
+}

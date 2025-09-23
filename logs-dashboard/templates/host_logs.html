@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ hostname }} - Host Logs - logs.gw.lo</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/dashboard.css') }}" rel="stylesheet">
+</head>
+<body>
+    <nav class="navbar navbar-dark bg-dark sticky-top">
+        <div class="container-fluid">
+            <div class="d-flex align-items-center">
+                <a href="/" class="btn btn-outline-light btn-sm me-3">
+                    <i class="bi bi-arrow-left"></i> Back to Dashboard
+                </a>
+                <span class="navbar-brand mb-0 h1">
+                    <i class="bi bi-server"></i>
+                    {{ hostname }} - Host Logs
+                </span>
+            </div>
+            <div class="d-flex">
+                <span class="navbar-text me-3" id="last-updated">
+                    <i class="bi bi-clock"></i>
+                    <span id="timestamp">Loading...</span>
+                </span>
+                <span class="navbar-text">
+                    <i class="bi bi-circle-fill" id="status-indicator"></i>
+                    <span id="status-text">Connecting...</span>
+                </span>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container-fluid mt-4">
+        <!-- Host Info Cards -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="card bg-info text-white">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between">
+                            <div>
+                                <h4 class="card-title" id="total-logs">-</h4>
+                                <p class="card-text">Total Logs</p>
+                            </div>
+                            <div class="align-self-center">
+                                <i class="bi bi-file-text fs-2"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-primary text-white">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between">
+                            <div>
+                                <h4 class="card-title" id="host-logs-count">-</h4>
+                                <p class="card-text">Host Logs</p>
+                            </div>
+                            <div class="align-self-center">
+                                <i class="bi bi-server fs-2"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-success text-white">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between">
+                            <div>
+                                <h4 class="card-title" id="otel-logs-count">-</h4>
+                                <p class="card-text">OpenTelemetry Logs</p>
+                            </div>
+                            <div class="align-self-center">
+                                <i class="bi bi-diagram-3 fs-2"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-warning text-dark">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between">
+                            <div>
+                                <h4 class="card-title" id="time-range">24h</h4>
+                                <p class="card-text">Time Range</p>
+                            </div>
+                            <div class="align-self-center">
+                                <i class="bi bi-clock-history fs-2"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Controls and Logs Table -->
+        <div class="row">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="card-title mb-0">
+                            <i class="bi bi-list-ul"></i> All Logs for {{ hostname }}
+                        </h5>
+                        <div class="d-flex gap-2">
+                            <div class="btn-group btn-group-sm" role="group">
+                                <button class="btn btn-outline-secondary" onclick="refreshHostLogs(1)">1h</button>
+                                <button class="btn btn-outline-secondary" onclick="refreshHostLogs(6)">6h</button>
+                                <button class="btn btn-outline-secondary active" onclick="refreshHostLogs(24)">24h</button>
+                                <button class="btn btn-outline-secondary" onclick="refreshHostLogs(168)">7d</button>
+                            </div>
+                            <button class="btn btn-outline-primary btn-sm" onclick="loadHostLogs()">
+                                <i class="bi bi-arrow-clockwise"></i> Refresh
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive" style="max-height: 600px;">
+                            <table class="table table-sm table-striped" id="host-logs-table">
+                                <thead>
+                                    <tr>
+                                        <th width="15%">Timestamp</th>
+                                        <th width="8%">Type</th>
+                                        <th width="8%">Level</th>
+                                        <th width="15%">Service</th>
+                                        <th width="12%">Tag</th>
+                                        <th width="42%">Message</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td colspan="6" class="text-center">
+                                            <div class="spinner-border spinner-border-sm" role="status">
+                                                <span class="visually-hidden">Loading logs...</span>
+                                            </div>
+                                            <span class="ms-2">Loading logs for {{ hostname }}...</span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        class HostLogsPage {
+            constructor(hostname) {
+                this.hostname = hostname;
+                this.currentHours = 24;
+                this.refreshInterval = 30000; // 30 seconds
+                this.init();
+            }
+
+            init() {
+                console.log(`Initializing host logs page for ${this.hostname}`);
+                this.loadHostLogs();
+                this.startAutoRefresh();
+                this.updateTimestamp();
+            }
+
+            async loadHostLogs() {
+                console.log(`Loading logs for ${this.hostname} (${this.currentHours}h)`);
+                this.setStatus('connecting', 'Loading logs...');
+
+                try {
+                    const response = await fetch(`/api/host/${this.hostname}/logs?hours=${this.currentHours}&limit=500`);
+                    const data = await response.json();
+                    console.log('Host logs data:', data);
+
+                    if (response.ok) {
+                        this.updateLogsTable(data.logs);
+                        this.updateStats(data);
+                        this.setStatus('online', 'Connected');
+                    } else {
+                        this.showError('Failed to load logs: ' + (data.error || 'Unknown error'));
+                        this.setStatus('offline', 'Error loading logs');
+                    }
+                } catch (error) {
+                    console.error('Error loading host logs:', error);
+                    this.showError('Network error: ' + error.message);
+                    this.setStatus('offline', 'Connection Error');
+                }
+
+                this.updateTimestamp();
+            }
+
+            updateLogsTable(logs) {
+                const tbody = document.querySelector('#host-logs-table tbody');
+
+                if (logs.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">No logs found for this time period</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = logs.map(log => `
+                    <tr>
+                        <td class="timestamp">${this.formatTimestamp(log.timestamp)}</td>
+                        <td>
+                            <span class="badge ${log.log_type === 'otel' ? 'bg-success' : 'bg-primary'}">${log.log_type}</span>
+                        </td>
+                        <td>
+                            <span class="badge log-level-${log.level.toLowerCase()}">${log.level}</span>
+                        </td>
+                        <td>
+                            <span class="badge bg-secondary service-badge">${log.service}</span>
+                        </td>
+                        <td>
+                            ${log.tag ? `<small class="text-muted">${log.tag}</small>` : '<small class="text-muted">-</small>'}
+                        </td>
+                        <td class="message-cell" title="${this.escapeHtml(log.message)}">
+                            ${this.escapeHtml(this.truncateText(log.message, 120))}
+                        </td>
+                    </tr>
+                `).join('');
+            }
+
+            updateStats(data) {
+                document.getElementById('total-logs').textContent = this.formatNumber(data.total_logs);
+                document.getElementById('time-range').textContent = data.hours + 'h';
+
+                const hostLogs = data.logs.filter(log => log.log_type === 'host').length;
+                const otelLogs = data.logs.filter(log => log.log_type === 'otel').length;
+
+                document.getElementById('host-logs-count').textContent = this.formatNumber(hostLogs);
+                document.getElementById('otel-logs-count').textContent = this.formatNumber(otelLogs);
+            }
+
+            showError(message) {
+                const tbody = document.querySelector('#host-logs-table tbody');
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="text-center text-danger">
+                            <i class="bi bi-exclamation-triangle"></i> ${message}
+                        </td>
+                    </tr>
+                `;
+            }
+
+            setStatus(status, text) {
+                const indicator = document.getElementById('status-indicator');
+                const statusText = document.getElementById('status-text');
+
+                indicator.className = 'bi bi-circle-fill';
+                indicator.classList.add(`status-${status}`);
+                statusText.textContent = text;
+            }
+
+            updateTimestamp() {
+                const timestampEl = document.getElementById('timestamp');
+                timestampEl.textContent = new Date().toLocaleString();
+            }
+
+            startAutoRefresh() {
+                setInterval(() => {
+                    this.loadHostLogs();
+                }, this.refreshInterval);
+            }
+
+            // Utility functions
+            formatNumber(num) {
+                if (num >= 1000000) {
+                    return (num / 1000000).toFixed(1) + 'M';
+                } else if (num >= 1000) {
+                    return (num / 1000).toFixed(1) + 'K';
+                }
+                return num.toString();
+            }
+
+            formatTimestamp(timestamp) {
+                if (!timestamp) return 'N/A';
+                const date = new Date(timestamp);
+                return date.toLocaleString('en-US', {
+                    month: '2-digit',
+                    day: '2-digit',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit',
+                    hour12: false
+                });
+            }
+
+            truncateText(text, maxLength) {
+                if (!text) return '';
+                return text.length > maxLength ? text.substring(0, maxLength) + '...' : text;
+            }
+
+            escapeHtml(text) {
+                if (!text) return '';
+                const div = document.createElement('div');
+                div.textContent = text;
+                return div.innerHTML;
+            }
+        }
+
+        // Global functions
+        function refreshHostLogs(hours) {
+            hostLogsPage.currentHours = hours;
+            hostLogsPage.loadHostLogs();
+
+            // Update button states
+            document.querySelectorAll('.btn-group .btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            event.target.classList.add('active');
+        }
+
+        function loadHostLogs() {
+            hostLogsPage.loadHostLogs();
+        }
+
+        // Initialize page
+        let hostLogsPage;
+        document.addEventListener('DOMContentLoaded', () => {
+            const hostname = '{{ hostname }}';
+            console.log('DOM loaded, initializing host logs page for:', hostname);
+            hostLogsPage = new HostLogsPage(hostname);
+        });
+    </script>
+</body>
+</html>

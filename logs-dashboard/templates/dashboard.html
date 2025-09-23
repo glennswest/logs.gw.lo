@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OpenTelemetry ClickHouse Dashboard - logs.gw.lo</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/dashboard.css') }}" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/date-fns@2.29.3/index.min.js"></script>
+</head>
+<body>
+    <nav class="navbar navbar-dark bg-dark sticky-top">
+        <div class="container-fluid">
+            <span class="navbar-brand mb-0 h1">
+                <i class="bi bi-graph-up"></i>
+                logs.gw.lo - OpenTelemetry Dashboard
+            </span>
+            <div class="d-flex">
+                <a href="/metrics" class="btn btn-outline-light btn-sm me-3">
+                    <i class="bi bi-cpu"></i> Metrics
+                </a>
+                <span class="navbar-text me-3" id="last-updated">
+                    <i class="bi bi-clock"></i>
+                    <span id="timestamp">Loading...</span>
+                </span>
+                <span class="navbar-text">
+                    <i class="bi bi-circle-fill" id="status-indicator"></i>
+                    <span id="status-text">Connecting...</span>
+                </span>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container-fluid mt-4">
+        <!-- Statistics Cards Row -->
+        <div class="row mb-4">
+            <div class="col-md-2">
+                <div class="card bg-primary text-white">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between">
+                            <div>
+                                <h4 class="card-title" id="logs-count">-</h4>
+                                <p class="card-text">Logs (24h)</p>
+                            </div>
+                            <div class="align-self-center">
+                                <i class="bi bi-file-text fs-2"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="card bg-success text-white">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between">
+                            <div>
+                                <h4 class="card-title" id="traces-count">-</h4>
+                                <p class="card-text">Traces (24h)</p>
+                            </div>
+                            <div class="align-self-center">
+                                <i class="bi bi-diagram-3 fs-2"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="card bg-info text-white">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between">
+                            <div>
+                                <h4 class="card-title" id="metrics-count">-</h4>
+                                <p class="card-text">Metrics (24h)</p>
+                            </div>
+                            <div class="align-self-center">
+                                <i class="bi bi-speedometer2 fs-2"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="card bg-warning text-white">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between">
+                            <div>
+                                <h4 class="card-title" id="spans-count">-</h4>
+                                <p class="card-text">Internal Spans (24h)</p>
+                            </div>
+                            <div class="align-self-center">
+                                <i class="bi bi-node-plus fs-2"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="card bg-secondary text-white">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between">
+                            <div>
+                                <h4 class="card-title" id="host-logs-count">-</h4>
+                                <p class="card-text">Host Logs (24h)</p>
+                            </div>
+                            <div class="align-self-center">
+                                <i class="bi bi-server fs-2"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="card bg-dark text-white">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between">
+                            <div>
+                                <h4 class="card-title" id="total-count">-</h4>
+                                <p class="card-text">Total Events</p>
+                            </div>
+                            <div class="align-self-center">
+                                <i class="bi bi-collection fs-2"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts Row -->
+        <div class="row mb-4">
+            <div class="col-lg-8">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="card-title mb-0">Log Activity Timeline</h5>
+                        <div class="btn-group btn-group-sm" role="group">
+                            <input type="radio" class="btn-check" name="timeRange" id="range6h" value="6">
+                            <label class="btn btn-outline-primary" for="range6h">6h</label>
+
+                            <input type="radio" class="btn-check" name="timeRange" id="range24h" value="24" checked>
+                            <label class="btn btn-outline-primary" for="range24h">24h</label>
+
+                            <input type="radio" class="btn-check" name="timeRange" id="range7d" value="168">
+                            <label class="btn btn-outline-primary" for="range7d">7d</label>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <canvas id="timelineChart" width="400" height="150"></canvas>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="card-title mb-0">System Health</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-12 mb-3">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span>ClickHouse</span>
+                                    <span class="badge bg-success" id="clickhouse-status">Online</span>
+                                </div>
+                            </div>
+                            <div class="col-12 mb-3">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span>OpenTelemetry Collector</span>
+                                    <span class="badge bg-success" id="otel-status">Active</span>
+                                </div>
+                            </div>
+                            <div class="col-12 mb-3">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span>Data Ingestion</span>
+                                    <span class="badge bg-success" id="ingestion-status">Active</span>
+                                </div>
+                            </div>
+                        </div>
+                        <hr>
+                        <small class="text-muted">
+                            <i class="bi bi-info-circle"></i>
+                            Auto-refresh: 30 seconds
+                        </small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tables Row -->
+        <div class="row">
+            <div class="col-lg-6">
+                <div class="card">
+                    <div class="card-header">
+                        <ul class="nav nav-tabs card-header-tabs" role="tablist">
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#host-logs-tab" type="button" role="tab">Host Logs</button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#otel-logs-tab" type="button" role="tab">OpenTelemetry Logs</button>
+                            </li>
+                        </ul>
+                    </div>
+                    <div class="card-body">
+                        <div class="tab-content">
+                            <div class="tab-pane fade show active" id="host-logs-tab" role="tabpanel">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <small class="text-muted">Host system and Fluent Bit logs</small>
+                                    <div class="btn-group btn-group-sm me-2" role="group">
+                                        <select class="form-select form-select-sm" id="hostFilter" onchange="refreshHostLogs()">
+                                            <option value="">All Hosts</option>
+                                            <!-- Hosts will be populated dynamically -->
+                                        </select>
+                                    </div>
+                                    <div class="btn-group btn-group-sm" role="group">
+                                        <button class="btn btn-outline-secondary" onclick="refreshHostLogs(1)">1h</button>
+                                        <button class="btn btn-outline-secondary active" onclick="refreshHostLogs(6)">6h</button>
+                                        <button class="btn btn-outline-secondary" onclick="refreshHostLogs(24)">24h</button>
+                                    </div>
+                                </div>
+                                <div class="table-responsive">
+                                    <table class="table table-sm table-striped" id="host-logs-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Timestamp</th>
+                                                <th>Level</th>
+                                                <th>Host</th>
+                                                <th>Service</th>
+                                                <th>Message</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr>
+                                                <td colspan="5" class="text-center">
+                                                    <div class="spinner-border spinner-border-sm" role="status">
+                                                        <span class="visually-hidden">Loading...</span>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                            <div class="tab-pane fade" id="otel-logs-tab" role="tabpanel">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <small class="text-muted">OpenTelemetry structured logs</small>
+                                    <div class="btn-group btn-group-sm" role="group">
+                                        <button class="btn btn-outline-secondary" onclick="refreshLogs(1)">1h</button>
+                                        <button class="btn btn-outline-secondary active" onclick="refreshLogs(6)">6h</button>
+                                        <button class="btn btn-outline-secondary" onclick="refreshLogs(24)">24h</button>
+                                    </div>
+                                </div>
+                                <div class="table-responsive">
+                                    <table class="table table-sm table-striped" id="logs-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Timestamp</th>
+                                                <th>Level</th>
+                                                <th>Service</th>
+                                                <th>Message</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr>
+                                                <td colspan="4" class="text-center">
+                                                    <div class="spinner-border spinner-border-sm" role="status">
+                                                        <span class="visually-hidden">Loading...</span>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="card-title mb-0">Recent Traces</h5>
+                        <div class="btn-group btn-group-sm" role="group">
+                            <button class="btn btn-outline-secondary" onclick="refreshTraces(1)">1h</button>
+                            <button class="btn btn-outline-secondary active" onclick="refreshTraces(6)">6h</button>
+                            <button class="btn btn-outline-secondary" onclick="refreshTraces(24)">24h</button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-sm table-striped" id="traces-table">
+                                <thead>
+                                    <tr>
+                                        <th>Timestamp</th>
+                                        <th>Service</th>
+                                        <th>Operation</th>
+                                        <th>Duration</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td colspan="4" class="text-center">
+                                            <div class="spinner-border spinner-border-sm" role="status">
+                                                <span class="visually-hidden">Loading...</span>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Metrics Section -->
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="card-title mb-0">Recent Metrics Summary</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-sm" id="metrics-table">
+                                <thead>
+                                    <tr>
+                                        <th>Metric Name</th>
+                                        <th>Count</th>
+                                        <th>Average</th>
+                                        <th>Min</th>
+                                        <th>Max</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td colspan="5" class="text-center">
+                                            <div class="spinner-border spinner-border-sm" role="status">
+                                                <span class="visually-hidden">Loading...</span>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+</body>
+</html>
