@@ -136,8 +136,8 @@ def collect_ssd_metrics():
 
     for device in ssd_devices:
         try:
-            # Get SMART data
-            result = subprocess.run(['smartctl', '-A', '-j', device],
+            # Get SMART data including health status and device info
+            result = subprocess.run(['smartctl', '-A', '-H', '-i', '-j', device],
                                   capture_output=True, text=True)
 
             if result.returncode == 0:
@@ -146,17 +146,30 @@ def collect_ssd_metrics():
                 device_name = device.split('/')[-1]
                 model_name = smart_data.get('model_name', 'Unknown')
 
-                # Temperature
-                temp_attrs = [190, 194]  # Common temperature attribute IDs
+                # Temperature - handle NVMe and ATA drives
                 temperature = None
-                for attr_id in temp_attrs:
-                    if 'ata_smart_attributes' in smart_data:
+
+                # Check for NVMe temperature first
+                if 'nvme_smart_health_information_log' in smart_data:
+                    nvme_log = smart_data['nvme_smart_health_information_log']
+                    if 'temperature' in nvme_log:
+                        temperature = nvme_log['temperature']
+                # Check for direct temperature field (ATA drives with newer smartctl)
+                elif 'temperature' in smart_data:
+                    if isinstance(smart_data['temperature'], dict) and 'current' in smart_data['temperature']:
+                        temperature = smart_data['temperature']['current']
+                    elif isinstance(smart_data['temperature'], (int, float)):
+                        temperature = smart_data['temperature']
+                # Fallback to SMART attributes for older ATA drives
+                elif 'ata_smart_attributes' in smart_data:
+                    temp_attrs = [190, 194]  # Common temperature attribute IDs
+                    for attr_id in temp_attrs:
                         for attr in smart_data['ata_smart_attributes']['table']:
                             if attr['id'] == attr_id:
                                 temperature = attr['raw']['value']
                                 break
-                    if temperature:
-                        break
+                        if temperature:
+                            break
 
                 if temperature:
                     metrics.append({
@@ -170,9 +183,19 @@ def collect_ssd_metrics():
                         'scope_version': '1.0'
                     })
 
-                # Power on hours
+                # Power on hours - handle NVMe and ATA drives
                 power_on_hours = None
-                if 'ata_smart_attributes' in smart_data:
+
+                # Check for NVMe power on hours first
+                if 'nvme_smart_health_information_log' in smart_data:
+                    nvme_log = smart_data['nvme_smart_health_information_log']
+                    if 'power_on_hours' in nvme_log:
+                        power_on_hours = nvme_log['power_on_hours']
+                # Check for direct power_on_time field
+                elif 'power_on_time' in smart_data and 'hours' in smart_data['power_on_time']:
+                    power_on_hours = smart_data['power_on_time']['hours']
+                # Fallback to SMART attributes for ATA drives
+                elif 'ata_smart_attributes' in smart_data:
                     for attr in smart_data['ata_smart_attributes']['table']:
                         if attr['id'] == 9:  # Power on hours
                             power_on_hours = attr['raw']['value']
@@ -192,7 +215,15 @@ def collect_ssd_metrics():
 
                 # Wear leveling count
                 wear_leveling = None
-                if 'ata_smart_attributes' in smart_data:
+
+                # Check for NVMe wear percentage first
+                if 'nvme_smart_health_information_log' in smart_data:
+                    nvme_log = smart_data['nvme_smart_health_information_log']
+                    if 'percentage_used' in nvme_log:
+                        wear_leveling = nvme_log['percentage_used']
+
+                # Fall back to ATA SMART attributes if no NVMe data
+                elif 'ata_smart_attributes' in smart_data:
                     for attr in smart_data['ata_smart_attributes']['table']:
                         if attr['id'] in [177, 233, 202]:  # Common wear leveling attributes
                             # Use normalized value for wear percentage

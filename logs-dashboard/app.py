@@ -635,6 +635,73 @@ def get_ssd_timeseries():
         logger.error(f"Failed to get SSD timeseries: {e}")
         return jsonify({'error': str(e)}), 500
 
+@app.route('/api/metrics/system/timeseries')
+def get_system_timeseries():
+    """Get system metrics over time for charting"""
+    client = get_clickhouse_client()
+    if not client:
+        return jsonify({'error': 'Database connection failed'}), 500
+
+    hours = request.args.get('hours', 24, type=int)
+    hostname_filter = request.args.get('hostname', '')
+    metric_filter = request.args.get('metric', '')
+
+    try:
+        # Build hostname filter condition
+        hostname_condition = ""
+        if hostname_filter:
+            hostname_condition = f"AND resource_attributes['hostname'] = '{hostname_filter}'"
+
+        # Build metric filter condition
+        metric_condition = ""
+        if metric_filter:
+            metric_condition = f"AND metric_name = '{metric_filter}'"
+
+        # Get system metrics over time
+        query = f"""
+        SELECT
+            toUnixTimestamp(timestamp) * 1000 as timestamp_ms,
+            resource_attributes['hostname'] as hostname,
+            metric_name,
+            value,
+            unit
+        FROM otel_metrics
+        WHERE timestamp >= now() - INTERVAL {hours} HOUR
+        AND metric_name IN ('system.cpu.utilization', 'system.memory.utilization',
+                           'system.filesystem.utilization', 'system.network.io')
+        {hostname_condition}
+        {metric_condition}
+        ORDER BY timestamp ASC, hostname ASC, metric_name ASC
+        """
+
+        result = client.query(query)
+
+        # Group data by metric and hostname
+        timeseries_data = {}
+        for row in result.result_rows:
+            timestamp_ms, hostname, metric_name, value, unit = row
+
+            if metric_name not in timeseries_data:
+                timeseries_data[metric_name] = {}
+
+            if hostname not in timeseries_data[metric_name]:
+                timeseries_data[metric_name][hostname] = {
+                    'label': f"{hostname} - {metric_name}",
+                    'data': [],
+                    'unit': unit
+                }
+
+            timeseries_data[metric_name][hostname]['data'].append({
+                'x': timestamp_ms,
+                'y': value
+            })
+
+        return jsonify(timeseries_data)
+
+    except Exception as e:
+        logger.error(f"Failed to get system timeseries: {e}")
+        return jsonify({'error': str(e)}), 500
+
 @app.route('/api/metrics/summary')
 def get_metrics_summary():
     """Get metrics summary for dashboard"""
@@ -716,27 +783,72 @@ def health_check():
 @app.route('/api/metrics/ingest', methods=['POST'])
 def ingest_metrics():
     """Ingest metrics from remote collectors"""
+    logger.info("Starting metrics ingest API call")
     client = get_clickhouse_client()
     if not client:
+        logger.error("ClickHouse client creation failed")
         return jsonify({'error': 'Database connection failed'}), 500
 
     try:
+        logger.info("Parsing JSON data")
         data = request.get_json()
+        logger.info(f"Received data: {type(data)}, keys: {list(data.keys()) if data else 'None'}")
         if not data or 'metrics' not in data:
+            logger.error(f"Invalid payload: data={data}")
             return jsonify({'error': 'Invalid payload'}), 400
 
         metrics = data['metrics']
         if not metrics:
             return jsonify({'message': 'No metrics to insert'}), 200
 
-        # Insert metrics into ClickHouse
-        client.insert('otel_metrics', metrics)
-        logger.info(f"Inserted {len(metrics)} metrics via HTTP API")
+        # Convert metrics to column format for ClickHouse insertion
+        metrics_data = []
+        for metric in metrics:
+            try:
+                # Parse timestamp
+                timestamp_str = metric['timestamp']
+                # Handle various timestamp formats
+                if timestamp_str.endswith('Z'):
+                    timestamp_str = timestamp_str.replace('Z', '+00:00')
+                elif '+' not in timestamp_str and 'T' in timestamp_str:
+                    # Add UTC timezone if missing
+                    timestamp_str = timestamp_str + '+00:00'
 
-        return jsonify({'message': f'Successfully inserted {len(metrics)} metrics'})
+                timestamp = datetime.fromisoformat(timestamp_str)
+
+                metrics_data.append([
+                    metric['metric_name'],
+                    timestamp,
+                    float(metric['value']),
+                    metric.get('unit', ''),
+                    metric.get('attributes', {}),
+                    metric.get('resource_attributes', {}),
+                    metric.get('scope_name', ''),
+                    metric.get('scope_version', '')
+                ])
+            except Exception as e:
+                logger.warning(f"Skipping invalid metric: {e}, metric: {metric}")
+                continue
+
+        if metrics_data:
+            logger.info(f"About to insert {len(metrics_data)} metrics. Sample: {metrics_data[0]}")
+            # Insert metrics into ClickHouse
+            try:
+                client.insert('otel_metrics', metrics_data,
+                             column_names=['metric_name', 'timestamp', 'value', 'unit',
+                                         'attributes', 'resource_attributes', 'scope_name', 'scope_version'])
+                logger.info(f"Successfully inserted {len(metrics_data)} metrics via HTTP API")
+                return jsonify({'message': f'Successfully inserted {len(metrics_data)} metrics'})
+            except Exception as insert_error:
+                logger.error(f"ClickHouse insert failed: {insert_error}")
+                raise insert_error
+        else:
+            return jsonify({'message': 'No valid metrics to insert'}), 400
 
     except Exception as e:
+        import traceback
         logger.error(f"Failed to ingest metrics via HTTP: {e}")
+        logger.error(f"Full traceback: {traceback.format_exc()}")
         return jsonify({'error': str(e)}), 500
 
 @app.route('/api/hosts')

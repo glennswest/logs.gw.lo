@@ -31,8 +31,9 @@ CLICKHOUSE_DATABASE = 'logs_db'
 # Syslog files to monitor
 SYSLOG_FILES = [
     '/var/log/remote/pve/syslog.log',        # Logs are coming in as "pve" hostname
+    '/var/log/remote/pvex/syslog.log',       # pvex.gw.lo logs
     '/var/log/remote/upperdecks/syslog.log',  # Keep for legacy logs
-    '/var/log/syslog',  # Local syslog
+    # Note: Removed /var/log/syslog to prevent feedback loop with ingester's own logs
 ]
 
 def get_clickhouse_client():

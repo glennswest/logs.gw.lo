@@ -34,8 +34,15 @@ const chartDefaults = {
 
 // Initialize when DOM is loaded
 document.addEventListener('DOMContentLoaded', function() {
-    initializeCharts();
-    loadMetricsData();
+    // Delay initialization to ensure Chart.js and date adapter are fully loaded
+    setTimeout(() => {
+        try {
+            initializeCharts();
+            loadMetricsData();
+        } catch (error) {
+            console.error('Failed to initialize charts:', error);
+        }
+    }, 100);
 
     // Set up auto-refresh
     setInterval(loadMetricsData, 30000); // Refresh every 30 seconds
@@ -47,7 +54,12 @@ document.addEventListener('DOMContentLoaded', function() {
 
 function initializeCharts() {
     // CPU Chart
-    const cpuCtx = document.getElementById('cpuChart').getContext('2d');
+    const cpuCanvas = document.getElementById('cpuChart');
+    if (!cpuCanvas) {
+        console.error('cpuChart canvas element not found');
+        return;
+    }
+    const cpuCtx = cpuCanvas.getContext('2d');
     charts.cpu = new Chart(cpuCtx, {
         type: 'line',
         data: {
@@ -71,7 +83,12 @@ function initializeCharts() {
     });
 
     // Memory Chart
-    const memoryCtx = document.getElementById('memoryChart').getContext('2d');
+    const memoryCanvas = document.getElementById('memoryChart');
+    if (!memoryCanvas) {
+        console.error('memoryChart canvas element not found');
+        return;
+    }
+    const memoryCtx = memoryCanvas.getContext('2d');
     charts.memory = new Chart(memoryCtx, {
         type: 'line',
         data: {
@@ -95,7 +112,12 @@ function initializeCharts() {
     });
 
     // Disk Chart
-    const diskCtx = document.getElementById('diskChart').getContext('2d');
+    const diskCanvas = document.getElementById('diskChart');
+    if (!diskCanvas) {
+        console.error('diskChart canvas element not found');
+        return;
+    }
+    const diskCtx = diskCanvas.getContext('2d');
     charts.disk = new Chart(diskCtx, {
         type: 'line',
         data: {
@@ -119,7 +141,12 @@ function initializeCharts() {
     });
 
     // Network Chart
-    const networkCtx = document.getElementById('networkChart').getContext('2d');
+    const networkCanvas = document.getElementById('networkChart');
+    if (!networkCanvas) {
+        console.error('networkChart canvas element not found');
+        return;
+    }
+    const networkCtx = networkCanvas.getContext('2d');
     charts.network = new Chart(networkCtx, {
         type: 'line',
         data: {
@@ -142,7 +169,12 @@ function initializeCharts() {
     });
 
     // SSD Temperature Chart
-    const ssdTempCtx = document.getElementById('ssdTempChart').getContext('2d');
+    const ssdTempCanvas = document.getElementById('ssdTempChart');
+    if (!ssdTempCanvas) {
+        console.error('ssdTempChart canvas element not found');
+        return;
+    }
+    const ssdTempCtx = ssdTempCanvas.getContext('2d');
     charts.ssdTemp = new Chart(ssdTempCtx, {
         type: 'line',
         data: {
@@ -165,7 +197,12 @@ function initializeCharts() {
     });
 
     // SSD Wear Chart
-    const ssdWearCtx = document.getElementById('ssdWearChart').getContext('2d');
+    const ssdWearCanvas = document.getElementById('ssdWearChart');
+    if (!ssdWearCanvas) {
+        console.error('ssdWearChart canvas element not found');
+        return;
+    }
+    const ssdWearCtx = ssdWearCanvas.getContext('2d');
     charts.ssdWear = new Chart(ssdWearCtx, {
         type: 'line',
         data: {
@@ -187,6 +224,68 @@ function initializeCharts() {
             }
         }
     });
+
+    // SSD Power On Hours Chart
+    const ssdPowerCanvas = document.getElementById('ssdPowerChart');
+    if (ssdPowerCanvas) {
+        const ssdPowerCtx = ssdPowerCanvas.getContext('2d');
+        charts.ssdPower = new Chart(ssdPowerCtx, {
+            type: 'line',
+            data: {
+                datasets: []
+            },
+            options: {
+                ...chartDefaults,
+                scales: {
+                    ...chartDefaults.scales,
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: function(value) {
+                                return value.toLocaleString() + 'h';
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // SSD Health Status Chart (bar chart)
+    const ssdHealthCanvas = document.getElementById('ssdHealthChart');
+    if (ssdHealthCanvas) {
+        const ssdHealthCtx = ssdHealthCanvas.getContext('2d');
+        charts.ssdHealth = new Chart(ssdHealthCtx, {
+            type: 'bar',
+            data: {
+                labels: [],
+                datasets: []
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'top'
+                    }
+                },
+                scales: {
+                    x: {
+                        stacked: false
+                    },
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            stepSize: 1,
+                            callback: function(value) {
+                                return value + ' drives';
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
 }
 
 function loadMetricsData() {
@@ -241,7 +340,8 @@ function loadSSDMetrics(hostname = '') {
 }
 
 function loadTimeSeriesData(hours = 24, hostname = '') {
-    let url = `/api/metrics/ssd/timeseries?hours=${hours}`;
+    // Load system metrics time series data for charts
+    let url = `/api/metrics/system/timeseries?hours=${hours}`;
     if (hostname) {
         url += `&hostname=${hostname}`;
     }
@@ -327,6 +427,7 @@ function updateSSDTable(ssdMetrics) {
 
     if (!ssdMetrics || ssdMetrics.length === 0) {
         tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted">No SSD data available</td></tr>';
+        updateSSDSummaryCards([]);
         return;
     }
 
@@ -342,87 +443,140 @@ function updateSSDTable(ssdMetrics) {
             <td>${formatTimestamp(ssd.timestamp)}</td>
         </tr>
     `).join('');
+
+    // Update summary cards
+    updateSSDSummaryCards(ssdMetrics);
+}
+
+function updateSSDSummaryCards(ssdMetrics) {
+    const totalCount = ssdMetrics.length;
+    const healthyCount = ssdMetrics.filter(ssd =>
+        ssd.health_status && ssd.health_status.toLowerCase().includes('pass')
+    ).length;
+
+    // Calculate averages (only for drives with data)
+    const validTemps = ssdMetrics.filter(ssd => ssd.temperature && ssd.temperature !== 'N/A');
+    const avgTemp = validTemps.length > 0
+        ? (validTemps.reduce((sum, ssd) => sum + parseFloat(ssd.temperature), 0) / validTemps.length).toFixed(1)
+        : 'N/A';
+
+    const validWear = ssdMetrics.filter(ssd => ssd.wear_leveling_count && ssd.wear_leveling_count !== 'N/A');
+    const avgWear = validWear.length > 0
+        ? (validWear.reduce((sum, ssd) => sum + parseFloat(ssd.wear_leveling_count), 0) / validWear.length).toFixed(1)
+        : 'N/A';
+
+    // Update the summary cards
+    document.getElementById('totalSSDCount').textContent = totalCount;
+    document.getElementById('healthySSDCount').textContent = healthyCount;
+    document.getElementById('avgSSDTemp').textContent = avgTemp === 'N/A' ? avgTemp : avgTemp + '°C';
+    document.getElementById('avgSSDWear').textContent = avgWear === 'N/A' ? avgWear : avgWear + '%';
 }
 
 function updateAllCharts(timeSeriesData) {
-    // For now, use host metrics for system charts since SSD timeseries is specific to SSD data
-    updateSystemCharts();
-    updateSSDCharts(timeSeriesData);
+    // Use the new system timeseries data for system charts
+    updateSystemCharts(timeSeriesData);
+
+    // Load SSD data separately since it comes from a different API
+    loadSSDTimeSeriesData();
 }
 
-function updateSystemCharts() {
-    // Group host metrics by hostname and create time series
-    const hostData = {};
-    metricsData.hosts.forEach(metric => {
-        if (!hostData[metric.hostname]) {
-            hostData[metric.hostname] = [];
-        }
-        hostData[metric.hostname].push(metric);
-    });
+function loadSSDTimeSeriesData(hours = 24, hostname = '') {
+    // Load SSD-specific time series data for SSD charts
+    let url = `/api/metrics/ssd/timeseries?hours=${hours}`;
+    if (hostname) {
+        url += `&hostname=${hostname}`;
+    }
 
-    // Generate colors for each host
-    const colors = generateColors(Object.keys(hostData).length);
-    let colorIndex = 0;
+    fetch(url)
+        .then(response => response.json())
+        .then(data => {
+            updateSSDCharts(data);
+        })
+        .catch(error => {
+            console.error('Error loading SSD time series data:', error);
+            // Don't show error for SSD data since it might not be available
+        });
+}
+
+function updateSystemCharts(timeSeriesData) {
+    if (!timeSeriesData || typeof timeSeriesData !== 'object') {
+        console.log('No time series data available for charts');
+        return;
+    }
+
+    // Generate colors for datasets
+    const colors = ['#007bff', '#28a745', '#ffc107', '#dc3545', '#6f42c1', '#20c997'];
 
     // Update CPU Chart
-    const cpuDatasets = Object.keys(hostData).map(hostname => ({
-        label: hostname,
-        data: hostData[hostname].map(m => ({
-            x: new Date(m.timestamp),
-            y: m.cpu_percent
-        })),
-        borderColor: colors[colorIndex],
-        backgroundColor: colors[colorIndex] + '20',
-        tension: 0.1
-    }));
-    charts.cpu.data.datasets = cpuDatasets;
-    charts.cpu.update();
+    if (timeSeriesData['system.cpu.utilization'] && charts.cpu) {
+        const cpuDatasets = Object.keys(timeSeriesData['system.cpu.utilization']).map((hostname, index) => {
+            const hostData = timeSeriesData['system.cpu.utilization'][hostname];
+            return {
+                label: hostname,
+                data: hostData.data,
+                borderColor: colors[index % colors.length],
+                backgroundColor: colors[index % colors.length] + '20',
+                tension: 0.1
+            };
+        });
+        charts.cpu.data.datasets = cpuDatasets;
+        charts.cpu.update();
+    }
 
     // Update Memory Chart
-    const memoryDatasets = Object.keys(hostData).map(hostname => ({
-        label: hostname,
-        data: hostData[hostname].map(m => ({
-            x: new Date(m.timestamp),
-            y: m.memory_percent
-        })),
-        borderColor: colors[colorIndex],
-        backgroundColor: colors[colorIndex] + '20',
-        tension: 0.1
-    }));
-    charts.memory.data.datasets = memoryDatasets;
-    charts.memory.update();
+    if (timeSeriesData['system.memory.utilization'] && charts.memory) {
+        const memoryDatasets = Object.keys(timeSeriesData['system.memory.utilization']).map((hostname, index) => {
+            const hostData = timeSeriesData['system.memory.utilization'][hostname];
+            return {
+                label: hostname,
+                data: hostData.data,
+                borderColor: colors[index % colors.length],
+                backgroundColor: colors[index % colors.length] + '20',
+                tension: 0.1
+            };
+        });
+        charts.memory.data.datasets = memoryDatasets;
+        charts.memory.update();
+    }
 
     // Update Disk Chart
-    const diskDatasets = Object.keys(hostData).map(hostname => ({
-        label: hostname,
-        data: hostData[hostname].map(m => ({
-            x: new Date(m.timestamp),
-            y: m.disk_percent
-        })),
-        borderColor: colors[colorIndex],
-        backgroundColor: colors[colorIndex] + '20',
-        tension: 0.1
-    }));
-    charts.disk.data.datasets = diskDatasets;
-    charts.disk.update();
+    if (timeSeriesData['system.filesystem.utilization'] && charts.disk) {
+        const diskDatasets = Object.keys(timeSeriesData['system.filesystem.utilization']).map((hostname, index) => {
+            const hostData = timeSeriesData['system.filesystem.utilization'][hostname];
+            return {
+                label: hostname,
+                data: hostData.data,
+                borderColor: colors[index % colors.length],
+                backgroundColor: colors[index % colors.length] + '20',
+                tension: 0.1
+            };
+        });
+        charts.disk.data.datasets = diskDatasets;
+        charts.disk.update();
+    }
 
-    // Update Network Chart (using network_bytes_sent for now)
-    const networkDatasets = Object.keys(hostData).map(hostname => ({
-        label: hostname + ' (sent)',
-        data: hostData[hostname].map(m => ({
-            x: new Date(m.timestamp),
-            y: m.network_bytes_sent || 0
-        })),
-        borderColor: colors[colorIndex],
-        backgroundColor: colors[colorIndex] + '20',
-        tension: 0.1
-    }));
-    charts.network.data.datasets = networkDatasets;
-    charts.network.update();
+    // Update Network Chart
+    if (timeSeriesData['system.network.io'] && charts.network) {
+        const networkDatasets = Object.keys(timeSeriesData['system.network.io']).map((hostname, index) => {
+            const hostData = timeSeriesData['system.network.io'][hostname];
+            return {
+                label: hostname,
+                data: hostData.data,
+                borderColor: colors[index % colors.length],
+                backgroundColor: colors[index % colors.length] + '20',
+                tension: 0.1
+            };
+        });
+        charts.network.data.datasets = networkDatasets;
+        charts.network.update();
+    }
 }
 
 function updateSSDCharts(timeSeriesData) {
-    if (!timeSeriesData || timeSeriesData.length === 0) {
+    if (!timeSeriesData ||
+        (Array.isArray(timeSeriesData) && timeSeriesData.length === 0) ||
+        (typeof timeSeriesData === 'object' && Object.keys(timeSeriesData).length === 0)) {
+        console.log('No SSD time series data available');
         return;
     }
 
@@ -440,33 +594,148 @@ function updateSSDCharts(timeSeriesData) {
     let colorIndex = 0;
 
     // Update SSD Temperature Chart
-    const tempDatasets = Object.keys(ssdData).map(deviceKey => ({
-        label: deviceKey,
-        data: ssdData[deviceKey].map(m => ({
-            x: new Date(m.timestamp),
-            y: m.temperature || 0
-        })),
-        borderColor: colors[colorIndex++],
-        backgroundColor: colors[colorIndex - 1] + '20',
-        tension: 0.1
-    }));
-    charts.ssdTemp.data.datasets = tempDatasets;
-    charts.ssdTemp.update();
+    if (charts.ssdTemp) {
+        const tempDatasets = Object.keys(ssdData).map(deviceKey => ({
+            label: deviceKey,
+            data: ssdData[deviceKey].map(m => ({
+                x: new Date(m.timestamp),
+                y: m.temperature || 0
+            })),
+            borderColor: colors[colorIndex++],
+            backgroundColor: colors[colorIndex - 1] + '20',
+            tension: 0.1
+        }));
+        charts.ssdTemp.data.datasets = tempDatasets;
+        charts.ssdTemp.update();
+    }
 
     // Update SSD Wear Chart
-    colorIndex = 0;
-    const wearDatasets = Object.keys(ssdData).map(deviceKey => ({
-        label: deviceKey,
-        data: ssdData[deviceKey].map(m => ({
-            x: new Date(m.timestamp),
-            y: m.wear_leveling_count || 0
-        })),
-        borderColor: colors[colorIndex++],
-        backgroundColor: colors[colorIndex - 1] + '20',
-        tension: 0.1
-    }));
-    charts.ssdWear.data.datasets = wearDatasets;
-    charts.ssdWear.update();
+    if (charts.ssdWear) {
+        colorIndex = 0;
+        const wearDatasets = Object.keys(ssdData).map(deviceKey => ({
+            label: deviceKey,
+            data: ssdData[deviceKey].map(m => ({
+                x: new Date(m.timestamp),
+                y: m.wear_leveling_count || 0
+            })),
+            borderColor: colors[colorIndex++],
+            backgroundColor: colors[colorIndex - 1] + '20',
+            tension: 0.1
+        }));
+        charts.ssdWear.data.datasets = wearDatasets;
+        charts.ssdWear.update();
+    }
+
+    // Update SSD Power On Hours Chart
+    if (charts.ssdPower) {
+        colorIndex = 0;
+        const powerDatasets = Object.keys(ssdData).map(deviceKey => ({
+            label: deviceKey,
+            data: ssdData[deviceKey].map(m => ({
+                x: new Date(m.timestamp),
+                y: m.power_on_hours || 0
+            })),
+            borderColor: colors[colorIndex++],
+            backgroundColor: colors[colorIndex - 1] + '20',
+            tension: 0.1
+        }));
+        charts.ssdPower.data.datasets = powerDatasets;
+        charts.ssdPower.update();
+    }
+
+    // Update SSD Health Status Chart (doughnut chart)
+    if (charts.ssdHealth) {
+        updateSSDHealthChart(timeSeriesData);
+    }
+}
+
+function updateSSDHealthChart(timeSeriesData) {
+    // Use the current SSD data instead of time series for health status
+    fetch('/api/metrics/ssd')
+        .then(response => response.json())
+        .then(ssdData => {
+            // Count drives by host for a more informative display
+            const hostCounts = {};
+            let allHealthy = true;
+
+            ssdData.forEach(ssd => {
+                const hostname = ssd.hostname;
+                if (!hostCounts[hostname]) {
+                    hostCounts[hostname] = { healthy: 0, failed: 0, total: 0 };
+                }
+
+                const status = ssd.health_status || 'Unknown';
+                hostCounts[hostname].total++;
+
+                if (status.toLowerCase().includes('pass')) {
+                    hostCounts[hostname].healthy++;
+                } else {
+                    hostCounts[hostname].failed++;
+                    allHealthy = false;
+                }
+            });
+
+            // Create chart showing drives per host
+            const labels = Object.keys(hostCounts);
+            const healthyData = labels.map(host => hostCounts[host].healthy);
+            const failedData = labels.map(host => hostCounts[host].failed);
+
+            if (allHealthy) {
+                // All drives healthy - show just healthy count per host
+                charts.ssdHealth.data.labels = labels;
+                charts.ssdHealth.data.datasets = [{
+                    label: 'Healthy Drives',
+                    data: healthyData,
+                    backgroundColor: '#28a745',
+                    borderWidth: 2,
+                    borderColor: '#fff'
+                }];
+            } else {
+                // Some drives not healthy - show both
+                charts.ssdHealth.data.labels = labels;
+                charts.ssdHealth.data.datasets = [
+                    {
+                        label: 'Healthy',
+                        data: healthyData,
+                        backgroundColor: '#28a745',
+                        borderWidth: 1,
+                        borderColor: '#fff'
+                    },
+                    {
+                        label: 'Failed/Warning',
+                        data: failedData,
+                        backgroundColor: '#dc3545',
+                        borderWidth: 1,
+                        borderColor: '#fff'
+                    }
+                ];
+            }
+
+            // Update chart options for better display
+            charts.ssdHealth.options.plugins.tooltip = {
+                callbacks: {
+                    label: function(context) {
+                        const hostname = context.label;
+                        const hostData = hostCounts[hostname];
+                        return `${context.dataset.label}: ${context.parsed} of ${hostData.total} drives`;
+                    }
+                }
+            };
+
+            charts.ssdHealth.update();
+        })
+        .catch(error => {
+            console.error('Error loading SSD data for health chart:', error);
+        });
+}
+
+function getHealthStatusColor(status) {
+    if (!status) return '#6c757d';
+    const statusLower = status.toLowerCase();
+    if (statusLower.includes('pass')) return '#28a745';
+    if (statusLower.includes('fail')) return '#dc3545';
+    if (statusLower.includes('warn')) return '#ffc107';
+    return '#6c757d';
 }
 
 // Helper Functions

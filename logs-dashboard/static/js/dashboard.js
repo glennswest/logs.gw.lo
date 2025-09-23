@@ -275,17 +275,20 @@ class Dashboard {
 
     async loadRecentMetrics() {
         try {
+            console.log('Loading metrics...');
             const response = await fetch('/api/metrics/recent?hours=1');
-            const metrics = await response.json();
 
-            if (response.ok) {
-                this.updateMetricsTable(metrics);
-            } else {
-                this.showTableError('metrics-table', 'Failed to load metrics');
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
             }
+
+            const metrics = await response.json();
+            console.log('Metrics loaded:', metrics.length, 'items');
+
+            this.updateMetricsTable(metrics);
         } catch (error) {
             console.error('Error loading recent metrics:', error);
-            this.showTableError('metrics-table', 'Network error loading metrics');
+            this.showTableError('metrics-table', `Network error: ${error.message}`);
         }
     }
 
@@ -372,22 +375,40 @@ class Dashboard {
     updateMetricsTable(metrics) {
         const tbody = document.querySelector('#metrics-table tbody');
 
-        if (metrics.length === 0) {
+        if (!tbody) {
+            console.error('Metrics table tbody not found');
+            return;
+        }
+
+        if (!metrics || metrics.length === 0) {
             tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">No metrics found for this time period</td></tr>';
             return;
         }
 
-        tbody.innerHTML = metrics.map(metric => `
-            <tr>
-                <td title="${this.escapeHtml(metric.name)}">
-                    ${this.escapeHtml(this.truncateText(metric.name, 40))}
-                </td>
-                <td class="metric-value">${this.formatNumber(metric.count)}</td>
-                <td class="metric-value">${metric.avg_value.toFixed(4)}</td>
-                <td class="metric-value">${metric.min_value.toFixed(4)}</td>
-                <td class="metric-value">${metric.max_value.toFixed(4)}</td>
-            </tr>
-        `).join('');
+        try {
+            tbody.innerHTML = metrics.map(metric => {
+                // Add safety checks for metric properties
+                const name = metric.name || 'Unknown';
+                const count = metric.count || 0;
+                const avgValue = (metric.avg_value !== null && metric.avg_value !== undefined) ? metric.avg_value.toFixed(4) : 'N/A';
+                const minValue = (metric.min_value !== null && metric.min_value !== undefined) ? metric.min_value.toFixed(4) : 'N/A';
+                const maxValue = (metric.max_value !== null && metric.max_value !== undefined) ? metric.max_value.toFixed(4) : 'N/A';
+
+                return `
+                <tr>
+                    <td title="${this.escapeHtml(name)}">
+                        ${this.escapeHtml(this.truncateText(name, 40))}
+                    </td>
+                    <td class="metric-value">${this.formatNumber(count)}</td>
+                    <td class="metric-value">${avgValue}</td>
+                    <td class="metric-value">${minValue}</td>
+                    <td class="metric-value">${maxValue}</td>
+                </tr>`;
+            }).join('');
+        } catch (error) {
+            console.error('Error updating metrics table:', error);
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-danger">Error displaying metrics</td></tr>';
+        }
     }
 
     showTableError(tableId, message) {

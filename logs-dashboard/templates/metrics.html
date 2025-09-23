@@ -7,6 +7,7 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="/static/css/dashboard.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
 </head>
 <body>
     <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
@@ -64,109 +65,191 @@
             </div>
 
             <div class="col-md-9">
-                <!-- System Metrics Charts -->
-                <div class="row">
-                    <div class="col-md-6">
-                        <div class="card">
-                            <div class="card-header">
-                                <h6>🖥️ CPU Usage Over Time</h6>
-                            </div>
-                            <div class="card-body">
-                                <canvas id="cpuChart" width="400" height="200"></canvas>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="card">
-                            <div class="card-header">
-                                <h6>💾 Memory Usage Over Time</h6>
-                            </div>
-                            <div class="card-body">
-                                <canvas id="memoryChart" width="400" height="200"></canvas>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                <!-- Tab Navigation -->
+                <ul class="nav nav-tabs" id="metricsTab" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="system-tab" data-bs-toggle="tab" data-bs-target="#system" type="button" role="tab" aria-controls="system" aria-selected="true">
+                            🖥️ System Metrics
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="ssd-tab" data-bs-toggle="tab" data-bs-target="#ssd" type="button" role="tab" aria-controls="ssd" aria-selected="false">
+                            🔧 SSD Metrics
+                        </button>
+                    </li>
+                </ul>
 
-                <div class="row mt-3">
-                    <div class="col-md-6">
-                        <div class="card">
-                            <div class="card-header">
-                                <h6>💽 Disk Usage Over Time</h6>
-                            </div>
-                            <div class="card-body">
-                                <canvas id="diskChart" width="400" height="200"></canvas>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="card">
-                            <div class="card-header">
-                                <h6>🌐 Network Traffic</h6>
-                            </div>
-                            <div class="card-body">
-                                <canvas id="networkChart" width="400" height="200"></canvas>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- SSD Metrics Section -->
-                <div class="row mt-4">
-                    <div class="col-12">
-                        <div class="card">
-                            <div class="card-header">
-                                <h5>🔧 SSD Metrics</h5>
-                            </div>
-                            <div class="card-body">
-                                <!-- SSD Table -->
-                                <div class="table-responsive mb-4">
-                                    <table class="table table-striped">
-                                        <thead>
-                                            <tr>
-                                                <th>Host</th>
-                                                <th>Device</th>
-                                                <th>Model</th>
-                                                <th>Temp (°C)</th>
-                                                <th>Power Hours</th>
-                                                <th>Wear %</th>
-                                                <th>Health</th>
-                                                <th>Last Updated</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody id="ssdTable">
-                                            <tr>
-                                                <td colspan="8" class="text-center">
-                                                    <div class="spinner-border" role="status">
-                                                        <span class="visually-hidden">Loading...</span>
-                                                    </div>
-                                                    Loading SSD data...
-                                                </td>
-                                            </tr>
-                                        </tbody>
-                                    </table>
-                                </div>
-
-                                <!-- SSD Charts -->
-                                <div class="row">
-                                    <div class="col-md-6">
-                                        <div class="card">
-                                            <div class="card-header">
-                                                <h6>🌡️ SSD Temperature Over Time</h6>
-                                            </div>
-                                            <div class="card-body">
-                                                <canvas id="ssdTempChart" width="400" height="200"></canvas>
-                                            </div>
+                <!-- Tab Content -->
+                <div class="tab-content" id="metricsTabContent">
+                    <!-- System Metrics Tab -->
+                    <div class="tab-pane fade show active" id="system" role="tabpanel" aria-labelledby="system-tab">
+                        <div class="mt-3">
+                            <!-- System Metrics Charts -->
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="card">
+                                        <div class="card-header">
+                                            <h6>🖥️ CPU Usage Over Time</h6>
+                                        </div>
+                                        <div class="card-body">
+                                            <canvas id="cpuChart" width="400" height="200"></canvas>
                                         </div>
                                     </div>
-                                    <div class="col-md-6">
-                                        <div class="card">
-                                            <div class="card-header">
-                                                <h6>⚠️ SSD Wear Level Over Time</h6>
-                                            </div>
-                                            <div class="card-body">
-                                                <canvas id="ssdWearChart" width="400" height="200"></canvas>
-                                            </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="card">
+                                        <div class="card-header">
+                                            <h6>💾 Memory Usage Over Time</h6>
+                                        </div>
+                                        <div class="card-body">
+                                            <canvas id="memoryChart" width="400" height="200"></canvas>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row mt-3">
+                                <div class="col-md-6">
+                                    <div class="card">
+                                        <div class="card-header">
+                                            <h6>💽 Disk Usage Over Time</h6>
+                                        </div>
+                                        <div class="card-body">
+                                            <canvas id="diskChart" width="400" height="200"></canvas>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="card">
+                                        <div class="card-header">
+                                            <h6>🌐 Network Traffic</h6>
+                                        </div>
+                                        <div class="card-body">
+                                            <canvas id="networkChart" width="400" height="200"></canvas>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SSD Metrics Tab -->
+                    <div class="tab-pane fade" id="ssd" role="tabpanel" aria-labelledby="ssd-tab">
+                        <div class="mt-3">
+                            <!-- SSD Summary Cards -->
+                            <div class="row mb-4">
+                                <div class="col-md-3">
+                                    <div class="card text-center">
+                                        <div class="card-body">
+                                            <h5 class="card-title text-primary" id="totalSSDCount">-</h5>
+                                            <p class="card-text text-muted">Total SSDs</p>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="card text-center">
+                                        <div class="card-body">
+                                            <h5 class="card-title text-success" id="healthySSDCount">-</h5>
+                                            <p class="card-text text-muted">Healthy</p>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="card text-center">
+                                        <div class="card-body">
+                                            <h5 class="card-title text-warning" id="avgSSDTemp">-</h5>
+                                            <p class="card-text text-muted">Avg Temp (°C)</p>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="card text-center">
+                                        <div class="card-body">
+                                            <h5 class="card-title text-info" id="avgSSDWear">-</h5>
+                                            <p class="card-text text-muted">Avg Wear %</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- SSD Table -->
+                            <div class="card mb-4">
+                                <div class="card-header">
+                                    <h6>📊 SSD Status Overview</h6>
+                                </div>
+                                <div class="card-body">
+                                    <div class="table-responsive">
+                                        <table class="table table-striped">
+                                            <thead>
+                                                <tr>
+                                                    <th>Host</th>
+                                                    <th>Device</th>
+                                                    <th>Model</th>
+                                                    <th>Temp (°C)</th>
+                                                    <th>Power Hours</th>
+                                                    <th>Wear %</th>
+                                                    <th>Health</th>
+                                                    <th>Last Updated</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="ssdTable">
+                                                <tr>
+                                                    <td colspan="8" class="text-center">
+                                                        <div class="spinner-border" role="status">
+                                                            <span class="visually-hidden">Loading...</span>
+                                                        </div>
+                                                        Loading SSD data...
+                                                    </td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- SSD Charts -->
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="card">
+                                        <div class="card-header">
+                                            <h6>🌡️ SSD Temperature Over Time</h6>
+                                        </div>
+                                        <div class="card-body">
+                                            <canvas id="ssdTempChart" width="400" height="200"></canvas>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="card">
+                                        <div class="card-header">
+                                            <h6>⚠️ SSD Wear Level Over Time</h6>
+                                        </div>
+                                        <div class="card-body">
+                                            <canvas id="ssdWearChart" width="400" height="200"></canvas>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Additional SSD Charts -->
+                            <div class="row mt-3">
+                                <div class="col-md-6">
+                                    <div class="card">
+                                        <div class="card-header">
+                                            <h6>⚡ SSD Power On Hours</h6>
+                                        </div>
+                                        <div class="card-body">
+                                            <canvas id="ssdPowerChart" width="400" height="200"></canvas>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="card">
+                                        <div class="card-header">
+                                            <h6>💚 SSD Health Status</h6>
+                                        </div>
+                                        <div class="card-body">
+                                            <canvas id="ssdHealthChart" width="400" height="200"></canvas>
                                         </div>
                                     </div>
                                 </div>
