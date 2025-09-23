@@ -597,10 +597,12 @@ function updateSSDCharts(timeSeriesData) {
     if (charts.ssdTemp) {
         const tempDatasets = Object.keys(ssdData).map(deviceKey => ({
             label: deviceKey,
-            data: ssdData[deviceKey].map(m => ({
-                x: new Date(m.timestamp),
-                y: m.temperature || 0
-            })),
+            data: ssdData[deviceKey]
+                .filter(m => m.temperature != null && m.temperature > 0) // Only include valid temperatures
+                .map(m => ({
+                    x: new Date(m.timestamp),
+                    y: m.temperature
+                })),
             borderColor: colors[colorIndex++],
             backgroundColor: colors[colorIndex - 1] + '20',
             tension: 0.1
@@ -614,10 +616,12 @@ function updateSSDCharts(timeSeriesData) {
         colorIndex = 0;
         const wearDatasets = Object.keys(ssdData).map(deviceKey => ({
             label: deviceKey,
-            data: ssdData[deviceKey].map(m => ({
-                x: new Date(m.timestamp),
-                y: m.wear_leveling_count || 0
-            })),
+            data: ssdData[deviceKey]
+                .filter(m => m.wear_leveling_count != null && m.wear_leveling_count >= 0) // Include 0 wear but not null
+                .map(m => ({
+                    x: new Date(m.timestamp),
+                    y: m.wear_leveling_count
+                })),
             borderColor: colors[colorIndex++],
             backgroundColor: colors[colorIndex - 1] + '20',
             tension: 0.1
@@ -631,10 +635,12 @@ function updateSSDCharts(timeSeriesData) {
         colorIndex = 0;
         const powerDatasets = Object.keys(ssdData).map(deviceKey => ({
             label: deviceKey,
-            data: ssdData[deviceKey].map(m => ({
-                x: new Date(m.timestamp),
-                y: m.power_on_hours || 0
-            })),
+            data: ssdData[deviceKey]
+                .filter(m => m.power_on_hours != null && m.power_on_hours >= 0) // Include 0 hours but not null
+                .map(m => ({
+                    x: new Date(m.timestamp),
+                    y: m.power_on_hours
+                })),
             borderColor: colors[colorIndex++],
             backgroundColor: colors[colorIndex - 1] + '20',
             tension: 0.1
