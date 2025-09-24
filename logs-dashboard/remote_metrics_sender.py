@@ -255,6 +255,143 @@ def collect_ssd_metrics():
                     'scope_version': '1.0'
                 })
 
+                # Additional NVMe metrics
+                if 'nvme_smart_health_information_log' in smart_data:
+                    nvme_log = smart_data['nvme_smart_health_information_log']
+
+                    # Available spare percentage
+                    if 'available_spare' in nvme_log:
+                        metrics.append({
+                            'metric_name': 'ssd.available_spare',
+                            'timestamp': timestamp.isoformat(),
+                            'value': float(nvme_log['available_spare']),
+                            'unit': 'percent',
+                            'attributes': {'device': device_name, 'model': model_name},
+                            'resource_attributes': {'hostname': hostname, 'service.name': 'ssd-monitor'},
+                            'scope_name': 'remote-ssd-collector',
+                            'scope_version': '1.0'
+                        })
+
+                    # Available spare threshold
+                    if 'available_spare_threshold' in nvme_log:
+                        metrics.append({
+                            'metric_name': 'ssd.available_spare_threshold',
+                            'timestamp': timestamp.isoformat(),
+                            'value': float(nvme_log['available_spare_threshold']),
+                            'unit': 'percent',
+                            'attributes': {'device': device_name, 'model': model_name},
+                            'resource_attributes': {'hostname': hostname, 'service.name': 'ssd-monitor'},
+                            'scope_name': 'remote-ssd-collector',
+                            'scope_version': '1.0'
+                        })
+
+                    # Data units read and written
+                    if 'data_units_read' in nvme_log:
+                        metrics.append({
+                            'metric_name': 'ssd.data_units_read',
+                            'timestamp': timestamp.isoformat(),
+                            'value': float(nvme_log['data_units_read']),
+                            'unit': 'count',
+                            'attributes': {'device': device_name, 'model': model_name},
+                            'resource_attributes': {'hostname': hostname, 'service.name': 'ssd-monitor'},
+                            'scope_name': 'remote-ssd-collector',
+                            'scope_version': '1.0'
+                        })
+
+                    if 'data_units_written' in nvme_log:
+                        metrics.append({
+                            'metric_name': 'ssd.data_units_written',
+                            'timestamp': timestamp.isoformat(),
+                            'value': float(nvme_log['data_units_written']),
+                            'unit': 'count',
+                            'attributes': {'device': device_name, 'model': model_name},
+                            'resource_attributes': {'hostname': hostname, 'service.name': 'ssd-monitor'},
+                            'scope_name': 'remote-ssd-collector',
+                            'scope_version': '1.0'
+                        })
+
+                    # Host read and write commands
+                    if 'host_reads' in nvme_log:
+                        metrics.append({
+                            'metric_name': 'ssd.host_reads',
+                            'timestamp': timestamp.isoformat(),
+                            'value': float(nvme_log['host_reads']),
+                            'unit': 'count',
+                            'attributes': {'device': device_name, 'model': model_name},
+                            'resource_attributes': {'hostname': hostname, 'service.name': 'ssd-monitor'},
+                            'scope_name': 'remote-ssd-collector',
+                            'scope_version': '1.0'
+                        })
+
+                    if 'host_writes' in nvme_log:
+                        metrics.append({
+                            'metric_name': 'ssd.host_writes',
+                            'timestamp': timestamp.isoformat(),
+                            'value': float(nvme_log['host_writes']),
+                            'unit': 'count',
+                            'attributes': {'device': device_name, 'model': model_name},
+                            'resource_attributes': {'hostname': hostname, 'service.name': 'ssd-monitor'},
+                            'scope_name': 'remote-ssd-collector',
+                            'scope_version': '1.0'
+                        })
+
+                    # Power cycles
+                    if 'power_cycles' in nvme_log:
+                        metrics.append({
+                            'metric_name': 'ssd.power_cycles',
+                            'timestamp': timestamp.isoformat(),
+                            'value': float(nvme_log['power_cycles']),
+                            'unit': 'count',
+                            'attributes': {'device': device_name, 'model': model_name},
+                            'resource_attributes': {'hostname': hostname, 'service.name': 'ssd-monitor'},
+                            'scope_name': 'remote-ssd-collector',
+                            'scope_version': '1.0'
+                        })
+
+                    # Unsafe shutdowns
+                    if 'unsafe_shutdowns' in nvme_log:
+                        metrics.append({
+                            'metric_name': 'ssd.unsafe_shutdowns',
+                            'timestamp': timestamp.isoformat(),
+                            'value': float(nvme_log['unsafe_shutdowns']),
+                            'unit': 'count',
+                            'attributes': {'device': device_name, 'model': model_name},
+                            'resource_attributes': {'hostname': hostname, 'service.name': 'ssd-monitor'},
+                            'scope_name': 'remote-ssd-collector',
+                            'scope_version': '1.0'
+                        })
+
+                    # Media errors
+                    if 'media_errors' in nvme_log:
+                        metrics.append({
+                            'metric_name': 'ssd.media_errors',
+                            'timestamp': timestamp.isoformat(),
+                            'value': float(nvme_log['media_errors']),
+                            'unit': 'count',
+                            'attributes': {'device': device_name, 'model': model_name},
+                            'resource_attributes': {'hostname': hostname, 'service.name': 'ssd-monitor'},
+                            'scope_name': 'remote-ssd-collector',
+                            'scope_version': '1.0'
+                        })
+
+                # Serial number and firmware version (from device info)
+                if 'serial_number' in smart_data:
+                    metrics.append({
+                        'metric_name': 'ssd.info',
+                        'timestamp': timestamp.isoformat(),
+                        'value': 1.0,
+                        'unit': 'info',
+                        'attributes': {
+                            'device': device_name,
+                            'model': model_name,
+                            'serial_number': smart_data['serial_number'],
+                            'firmware_version': smart_data.get('firmware_version', 'Unknown')
+                        },
+                        'resource_attributes': {'hostname': hostname, 'service.name': 'ssd-monitor'},
+                        'scope_name': 'remote-ssd-collector',
+                        'scope_version': '1.0'
+                    })
+
         except Exception as e:
             logger.error(f"Error collecting SSD metrics for {device}: {e}")
 

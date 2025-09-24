@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SSD Details - {{ hostname }}/{{ device }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/dashboard.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="/">📊 OpenTelemetry Dashboard</a>
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link" href="/">Dashboard</a>
+                <a class="nav-link" href="/metrics">Metrics</a>
+                <a class="nav-link active" href="#">SSD Details</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container-fluid mt-4">
+        <div class="row">
+            <div class="col-12">
+                <!-- Header -->
+                <div class="card mb-4">
+                    <div class="card-body">
+                        <div class="row align-items-center">
+                            <div class="col">
+                                <h4 class="mb-0">🔧 SSD Details</h4>
+                                <p class="text-muted mb-0" id="driveTitle">{{ hostname }}/{{ device }}</p>
+                            </div>
+                            <div class="col-auto">
+                                <a href="/metrics#ssd" class="btn btn-outline-primary">← Back to Metrics</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Drive Info Cards -->
+                <div class="row mb-4" id="driveInfoCards">
+                    <div class="col-md-2">
+                        <div class="card text-center">
+                            <div class="card-body">
+                                <div class="spinner-border spinner-border-sm" role="status"></div>
+                                <h6 class="card-title mt-2" id="currentTemp">Loading...</h6>
+                                <p class="card-text text-muted">Current Temp</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="card text-center">
+                            <div class="card-body">
+                                <h6 class="card-title text-warning" id="maxTempToday">-</h6>
+                                <p class="card-text text-muted">Max Today</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="card text-center">
+                            <div class="card-body">
+                                <h6 class="card-title text-info" id="maxTempWeek">-</h6>
+                                <p class="card-text text-muted">Max Week</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="card text-center">
+                            <div class="card-body">
+                                <h6 class="card-title text-danger" id="maxTempMonth">-</h6>
+                                <p class="card-text text-muted">Max Month</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="card text-center">
+                            <div class="card-body">
+                                <h6 class="card-title text-success" id="healthStatus">-</h6>
+                                <p class="card-text text-muted">Health</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="card text-center">
+                            <div class="card-body">
+                                <h6 class="card-title text-primary" id="wearLevel">-</h6>
+                                <p class="card-text text-muted">Wear Level</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Drive Details Table -->
+                <div class="row mb-4">
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                <h6>📋 Drive Information</h6>
+                            </div>
+                            <div class="card-body">
+                                <table class="table table-sm">
+                                    <tbody>
+                                        <tr>
+                                            <th width="40%">Hostname:</th>
+                                            <td id="infoHostname">{{ hostname }}</td>
+                                        </tr>
+                                        <tr>
+                                            <th>Device:</th>
+                                            <td id="infoDevice">{{ device }}</td>
+                                        </tr>
+                                        <tr>
+                                            <th>Model:</th>
+                                            <td id="infoModel">Loading...</td>
+                                        </tr>
+                                        <tr>
+                                            <th>Power On Hours:</th>
+                                            <td id="infoPowerHours">Loading...</td>
+                                        </tr>
+                                        <tr>
+                                            <th>Serial Number:</th>
+                                            <td id="infoSerial">Loading...</td>
+                                        </tr>
+                                        <tr>
+                                            <th>Firmware Version:</th>
+                                            <td id="infoFirmware">Loading...</td>
+                                        </tr>
+                                        <tr>
+                                            <th>Last Update:</th>
+                                            <td id="infoLastUpdate">Loading...</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                <h6>🌡️ Temperature Statistics</h6>
+                            </div>
+                            <div class="card-body">
+                                <table class="table table-sm">
+                                    <tbody>
+                                        <tr>
+                                            <th width="40%">Current:</th>
+                                            <td id="statCurrentTemp">Loading...</td>
+                                        </tr>
+                                        <tr>
+                                            <th>Weekly Average:</th>
+                                            <td id="statAvgWeek">Loading...</td>
+                                        </tr>
+                                        <tr>
+                                            <th>Monthly Min:</th>
+                                            <td id="statMinMonth">Loading...</td>
+                                        </tr>
+                                        <tr>
+                                            <th>Monthly Max:</th>
+                                            <td id="statMaxMonth">Loading...</td>
+                                        </tr>
+                                        <tr>
+                                            <th>Temperature Range:</th>
+                                            <td id="statTempRange">Loading...</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Additional SSD Health Metrics ---->
+                <div class="row mb-4">
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                <h6>🔧 Drive Health & Reliability</h6>
+                            </div>
+                            <div class="card-body">
+                                <table class="table table-sm">
+                                    <tbody>
+                                        <tr>
+                                            <th width="50%">Available Spare:</th>
+                                            <td id="healthAvailableSpare">Loading...</td>
+                                        </tr>
+                                        <tr>
+                                            <th>Spare Threshold:</th>
+                                            <td id="healthSpareThreshold">Loading...</td>
+                                        </tr>
+                                        <tr>
+                                            <th>Power Cycles:</th>
+                                            <td id="healthPowerCycles">Loading...</td>
+                                        </tr>
+                                        <tr>
+                                            <th>Unsafe Shutdowns:</th>
+                                            <td id="healthUnsafeShutdowns">Loading...</td>
+                                        </tr>
+                                        <tr>
+                                            <th>Media Errors:</th>
+                                            <td id="healthMediaErrors">Loading...</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                <h6>💾 Health Status Indicators</h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="row text-center">
+                                    <div class="col-6 mb-3">
+                                        <div class="card bg-light">
+                                            <div class="card-body p-2">
+                                                <h6 class="card-title mb-1" id="spareIndicator">-</h6>
+                                                <small class="text-muted">Spare Health</small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-6 mb-3">
+                                        <div class="card bg-light">
+                                            <div class="card-body p-2">
+                                                <h6 class="card-title mb-1" id="errorIndicator">-</h6>
+                                                <small class="text-muted">Error Status</small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-6">
+                                        <div class="card bg-light">
+                                            <div class="card-body p-2">
+                                                <h6 class="card-title mb-1" id="cycleIndicator">-</h6>
+                                                <small class="text-muted">Cycle Health</small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-6">
+                                        <div class="card bg-light">
+                                            <div class="card-body p-2">
+                                                <h6 class="card-title mb-1" id="overallIndicator">-</h6>
+                                                <small class="text-muted">Overall</small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Charts -->
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                <h6>🌡️ Temperature History (7 Days)</h6>
+                            </div>
+                            <div class="card-body">
+                                <canvas id="tempChart" width="400" height="300"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                <h6>⚠️ Wear Level History (30 Days)</h6>
+                            </div>
+                            <div class="card-body">
+                                <canvas id="wearChart" width="400" height="300"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const hostname = '{{ hostname }}';
+        const device = '{{ device }}';
+        let tempChart, wearChart;
+
+        // Initialize charts
+        function initCharts() {
+            const tempCtx = document.getElementById('tempChart').getContext('2d');
+            tempChart = new Chart(tempCtx, {
+                type: 'line',
+                data: {
+                    datasets: [{
+                        label: 'Temperature (°C)',
+                        data: [],
+                        borderColor: '#dc3545',
+                        backgroundColor: '#dc354520',
+                        tension: 0.1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            type: 'time',
+                            time: {
+                                displayFormats: {
+                                    hour: 'MMM dd HH:mm',
+                                    day: 'MMM dd'
+                                }
+                            }
+                        },
+                        y: {
+                            beginAtZero: false,
+                            ticks: {
+                                callback: function(value) {
+                                    return value + '°C';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            const wearCtx = document.getElementById('wearChart').getContext('2d');
+            wearChart = new Chart(wearCtx, {
+                type: 'line',
+                data: {
+                    datasets: [{
+                        label: 'Wear Level (%)',
+                        data: [],
+                        borderColor: '#ffc107',
+                        backgroundColor: '#ffc10720',
+                        tension: 0.1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            type: 'time',
+                            time: {
+                                displayFormats: {
+                                    day: 'MMM dd'
+                                }
+                            }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            ticks: {
+                                callback: function(value) {
+                                    return value + '%';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Load SSD data
+        function loadSSDData() {
+            fetch(`/api/ssd/${hostname}/${device}`)
+                .then(response => response.json())
+                .then(data => {
+                    updateDriveInfo(data.drive_info);
+                    updateTemperatureStats(data.temperature_stats);
+                    updateCharts(data.temperature_history, data.wear_history);
+                })
+                .catch(error => {
+                    console.error('Error loading SSD data:', error);
+                    document.getElementById('currentTemp').textContent = 'Error';
+                });
+        }
+
+        function updateDriveInfo(info) {
+            document.getElementById('driveTitle').textContent = `${info.hostname}/${info.device} - ${info.model}`;
+            document.getElementById('currentTemp').textContent = info.current_temperature ? `${info.current_temperature}°C` : 'N/A';
+            document.getElementById('healthStatus').textContent = info.health_status || 'Unknown';
+            document.getElementById('wearLevel').textContent = info.wear_level ? `${info.wear_level}%` : 'N/A';
+
+            document.getElementById('infoModel').textContent = info.model || 'Unknown';
+            document.getElementById('infoPowerHours').textContent = info.power_on_hours ? `${info.power_on_hours.toLocaleString()} hours` : 'N/A';
+            document.getElementById('infoSerial').textContent = info.serial_number || 'N/A';
+            document.getElementById('infoFirmware').textContent = info.firmware_version || 'N/A';
+            document.getElementById('infoLastUpdate').textContent = info.last_update ? new Date(info.last_update).toLocaleString() : 'N/A';
+
+            // Update health metrics
+            document.getElementById('healthAvailableSpare').textContent = info.available_spare ? `${info.available_spare}%` : 'N/A';
+            document.getElementById('healthSpareThreshold').textContent = info.available_spare_threshold ? `${info.available_spare_threshold}%` : 'N/A';
+            document.getElementById('healthPowerCycles').textContent = info.power_cycles ? info.power_cycles.toLocaleString() : 'N/A';
+            document.getElementById('healthUnsafeShutdowns').textContent = info.unsafe_shutdowns || '0';
+            document.getElementById('healthMediaErrors').textContent = info.media_errors || '0';
+
+            // Update health indicators
+            updateHealthIndicators(info);
+        }
+
+        function updateHealthIndicators(info) {
+            // Spare health indicator
+            const spareIndicator = document.getElementById('spareIndicator');
+            if (info.available_spare && info.available_spare_threshold) {
+                const spareRatio = info.available_spare / info.available_spare_threshold;
+                if (spareRatio > 2) {
+                    spareIndicator.textContent = 'Excellent';
+                    spareIndicator.className = 'card-title mb-1 text-success';
+                } else if (spareRatio > 1.5) {
+                    spareIndicator.textContent = 'Good';
+                    spareIndicator.className = 'card-title mb-1 text-primary';
+                } else if (spareRatio > 1) {
+                    spareIndicator.textContent = 'Fair';
+                    spareIndicator.className = 'card-title mb-1 text-warning';
+                } else {
+                    spareIndicator.textContent = 'Critical';
+                    spareIndicator.className = 'card-title mb-1 text-danger';
+                }
+            } else {
+                spareIndicator.textContent = 'N/A';
+                spareIndicator.className = 'card-title mb-1 text-muted';
+            }
+
+            // Error indicator
+            const errorIndicator = document.getElementById('errorIndicator');
+            const mediaErrors = info.media_errors || 0;
+            if (mediaErrors === 0) {
+                errorIndicator.textContent = 'Clean';
+                errorIndicator.className = 'card-title mb-1 text-success';
+            } else if (mediaErrors < 10) {
+                errorIndicator.textContent = 'Minor';
+                errorIndicator.className = 'card-title mb-1 text-warning';
+            } else {
+                errorIndicator.textContent = 'Concern';
+                errorIndicator.className = 'card-title mb-1 text-danger';
+            }
+
+            // Cycle health indicator
+            const cycleIndicator = document.getElementById('cycleIndicator');
+            const unsafeShutdowns = info.unsafe_shutdowns || 0;
+            const powerCycles = info.power_cycles || 0;
+            if (powerCycles > 0) {
+                const unsafeRatio = unsafeShutdowns / powerCycles;
+                if (unsafeRatio < 0.01) {
+                    cycleIndicator.textContent = 'Excellent';
+                    cycleIndicator.className = 'card-title mb-1 text-success';
+                } else if (unsafeRatio < 0.05) {
+                    cycleIndicator.textContent = 'Good';
+                    cycleIndicator.className = 'card-title mb-1 text-primary';
+                } else {
+                    cycleIndicator.textContent = 'Fair';
+                    cycleIndicator.className = 'card-title mb-1 text-warning';
+                }
+            } else {
+                cycleIndicator.textContent = 'N/A';
+                cycleIndicator.className = 'card-title mb-1 text-muted';
+            }
+
+            // Overall health indicator
+            const overallIndicator = document.getElementById('overallIndicator');
+            const healthStatus = info.health_status || '';
+            if (healthStatus.includes('PASS') && mediaErrors === 0 && (info.available_spare || 0) > (info.available_spare_threshold || 0)) {
+                overallIndicator.textContent = 'Healthy';
+                overallIndicator.className = 'card-title mb-1 text-success';
+            } else if (healthStatus.includes('PASS')) {
+                overallIndicator.textContent = 'Monitor';
+                overallIndicator.className = 'card-title mb-1 text-warning';
+            } else {
+                overallIndicator.textContent = 'Attention';
+                overallIndicator.className = 'card-title mb-1 text-danger';
+            }
+        }
+
+        function updateTemperatureStats(stats) {
+            document.getElementById('maxTempToday').textContent = stats.max_today ? `${stats.max_today}°C` : 'N/A';
+            document.getElementById('maxTempWeek').textContent = stats.max_week ? `${stats.max_week}°C` : 'N/A';
+            document.getElementById('maxTempMonth').textContent = stats.max_month ? `${stats.max_month}°C` : 'N/A';
+
+            document.getElementById('statCurrentTemp').textContent = document.getElementById('currentTemp').textContent;
+            document.getElementById('statAvgWeek').textContent = stats.avg_week ? `${stats.avg_week}°C` : 'N/A';
+            document.getElementById('statMinMonth').textContent = stats.min_month ? `${stats.min_month}°C` : 'N/A';
+            document.getElementById('statMaxMonth').textContent = stats.max_month ? `${stats.max_month}°C` : 'N/A';
+
+            if (stats.min_month && stats.max_month) {
+                const range = stats.max_month - stats.min_month;
+                document.getElementById('statTempRange').textContent = `${range}°C`;
+            } else {
+                document.getElementById('statTempRange').textContent = 'N/A';
+            }
+        }
+
+        function updateCharts(tempHistory, wearHistory) {
+            // Update temperature chart
+            tempChart.data.datasets[0].data = tempHistory.map(point => ({
+                x: new Date(point.timestamp),
+                y: point.temperature
+            }));
+            tempChart.update();
+
+            // Update wear chart
+            if (wearHistory.length > 0) {
+                wearChart.data.datasets[0].data = wearHistory.map(point => ({
+                    x: new Date(point.timestamp),
+                    y: point.wear_level
+                }));
+            }
+            wearChart.update();
+        }
+
+        // Initialize when page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            initCharts();
+            loadSSDData();
+
+            // Auto-refresh every 30 seconds
+            setInterval(loadSSDData, 30000);
+        });
+    </script>
+</body>
+</html>

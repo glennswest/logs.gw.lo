@@ -426,26 +426,77 @@ function updateSSDTable(ssdMetrics) {
     const tbody = document.getElementById('ssdTable');
 
     if (!ssdMetrics || ssdMetrics.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted">No SSD data available</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="10" class="text-center text-muted">No SSD data available</td></tr>';
         updateSSDSummaryCards([]);
         return;
     }
 
-    tbody.innerHTML = ssdMetrics.map(ssd => `
-        <tr>
-            <td>${ssd.hostname}</td>
-            <td>${ssd.device}</td>
-            <td>${ssd.model || 'Unknown'}</td>
-            <td class="${getTemperatureClass(ssd.temperature)}">${ssd.temperature || 'N/A'}</td>
-            <td>${ssd.power_on_hours || 'N/A'}</td>
-            <td class="${getWearClass(ssd.wear_leveling_count)}">${ssd.wear_leveling_count || 'N/A'}%</td>
-            <td class="${getHealthClass(ssd.health_status)}">${ssd.health_status || 'Unknown'}</td>
-            <td>${formatTimestamp(ssd.timestamp)}</td>
-        </tr>
-    `).join('');
+    // Load temperature statistics
+    loadTemperatureStats().then(tempStats => {
+        const tempStatsMap = {};
+        tempStats.forEach(stat => {
+            const key = `${stat.hostname}:${stat.device}`;
+            tempStatsMap[key] = stat;
+        });
 
-    // Update summary cards
-    updateSSDSummaryCards(ssdMetrics);
+        tbody.innerHTML = ssdMetrics.map(ssd => {
+            const key = `${ssd.hostname}:${ssd.device}`;
+            const tempStat = tempStatsMap[key] || {};
+
+            return `
+                <tr>
+                    <td>${ssd.hostname}</td>
+                    <td>
+                        <a href="/ssd/${ssd.hostname}/${ssd.device}" class="text-decoration-none">
+                            ${ssd.device}
+                        </a>
+                    </td>
+                    <td>${ssd.model || 'Unknown'}</td>
+                    <td class="${getTemperatureClass(ssd.temperature)}">${ssd.temperature || 'N/A'}°C</td>
+                    <td class="text-warning small">${tempStat.max_temp_today || 'N/A'}°C</td>
+                    <td class="text-info small">${tempStat.max_temp_week || 'N/A'}°C</td>
+                    <td class="text-danger small">${tempStat.max_temp_month || 'N/A'}°C</td>
+                    <td>${ssd.power_on_hours || 'N/A'}</td>
+                    <td class="${getWearClass(ssd.wear_leveling_count)}">${ssd.wear_leveling_count || 'N/A'}%</td>
+                    <td class="${getHealthClass(ssd.health_status)}">${ssd.health_status || 'Unknown'}</td>
+                </tr>
+            `;
+        }).join('');
+
+        // Update summary cards
+        updateSSDSummaryCards(ssdMetrics);
+    }).catch(error => {
+        console.error('Error loading temperature stats:', error);
+        // Fallback to basic table without temperature stats
+        tbody.innerHTML = ssdMetrics.map(ssd => `
+            <tr>
+                <td>${ssd.hostname}</td>
+                <td>
+                    <a href="/ssd/${ssd.hostname}/${ssd.device}" class="text-decoration-none">
+                        ${ssd.device}
+                    </a>
+                </td>
+                <td>${ssd.model || 'Unknown'}</td>
+                <td class="${getTemperatureClass(ssd.temperature)}">${ssd.temperature || 'N/A'}°C</td>
+                <td>N/A</td>
+                <td>N/A</td>
+                <td>N/A</td>
+                <td>${ssd.power_on_hours || 'N/A'}</td>
+                <td class="${getWearClass(ssd.wear_leveling_count)}">${ssd.wear_leveling_count || 'N/A'}%</td>
+                <td class="${getHealthClass(ssd.health_status)}">${ssd.health_status || 'Unknown'}</td>
+            </tr>
+        `).join('');
+        updateSSDSummaryCards(ssdMetrics);
+    });
+}
+
+function loadTemperatureStats() {
+    return fetch('/api/ssd/temperature-stats')
+        .then(response => response.json())
+        .catch(error => {
+            console.error('Error loading temperature stats:', error);
+            return [];
+        });
 }
 
 function updateSSDSummaryCards(ssdMetrics) {

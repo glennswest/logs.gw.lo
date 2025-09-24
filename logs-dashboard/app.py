@@ -955,6 +955,200 @@ def get_host_status(hostname):
         logger.error(f"Failed to get host status: {e}")
         return jsonify({'error': str(e)}), 500
 
+@app.route('/api/ssd/<hostname>/<device>')
+def get_ssd_details(hostname, device):
+    """Get detailed stats for a specific SSD drive"""
+    client = get_clickhouse_client()
+    if not client:
+        return jsonify({'error': 'Database connection failed'}), 500
+
+    try:
+        # Get current SSD stats
+        current_query = """
+        SELECT
+            resource_attributes['hostname'] as hostname,
+            attributes['device'] as device,
+            attributes['model'] as model,
+            MAX(timestamp) as last_update,
+            argMax(CASE WHEN metric_name = 'ssd.temperature' THEN value END,
+                   CASE WHEN metric_name = 'ssd.temperature' THEN timestamp END) as current_temp,
+            argMax(CASE WHEN metric_name = 'ssd.power_on_hours' THEN value END,
+                   CASE WHEN metric_name = 'ssd.power_on_hours' THEN timestamp END) as power_hours,
+            argMax(CASE WHEN metric_name = 'ssd.wear_leveling' THEN value END,
+                   CASE WHEN metric_name = 'ssd.wear_leveling' THEN timestamp END) as wear_level,
+            argMax(CASE WHEN metric_name = 'ssd.health_status' THEN
+                CASE WHEN value = 1 THEN 'PASSED' ELSE 'FAILED' END
+            END, CASE WHEN metric_name = 'ssd.health_status' THEN timestamp END) as health_status,
+            argMax(CASE WHEN metric_name = 'ssd.available_spare' THEN value END,
+                   CASE WHEN metric_name = 'ssd.available_spare' THEN timestamp END) as available_spare,
+            argMax(CASE WHEN metric_name = 'ssd.available_spare_threshold' THEN value END,
+                   CASE WHEN metric_name = 'ssd.available_spare_threshold' THEN timestamp END) as available_spare_threshold,
+            argMax(CASE WHEN metric_name = 'ssd.power_cycles' THEN value END,
+                   CASE WHEN metric_name = 'ssd.power_cycles' THEN timestamp END) as power_cycles,
+            argMax(CASE WHEN metric_name = 'ssd.unsafe_shutdowns' THEN value END,
+                   CASE WHEN metric_name = 'ssd.unsafe_shutdowns' THEN timestamp END) as unsafe_shutdowns,
+            argMax(CASE WHEN metric_name = 'ssd.media_errors' THEN value END,
+                   CASE WHEN metric_name = 'ssd.media_errors' THEN timestamp END) as media_errors,
+            argMax(CASE WHEN metric_name = 'ssd.info' THEN attributes['serial_number'] END,
+                   CASE WHEN metric_name = 'ssd.info' THEN timestamp END) as serial_number,
+            argMax(CASE WHEN metric_name = 'ssd.info' THEN attributes['firmware_version'] END,
+                   CASE WHEN metric_name = 'ssd.info' THEN timestamp END) as firmware_version
+        FROM otel_metrics
+        WHERE resource_attributes['hostname'] = %s
+        AND attributes['device'] = %s
+        AND metric_name IN ('ssd.temperature', 'ssd.power_on_hours', 'ssd.wear_leveling', 'ssd.health_status',
+                           'ssd.available_spare', 'ssd.available_spare_threshold', 'ssd.power_cycles',
+                           'ssd.unsafe_shutdowns', 'ssd.media_errors', 'ssd.info')
+        GROUP BY hostname, device, model
+        """
+
+        current_stats = client.query(current_query, [hostname, device]).result_rows
+
+        if not current_stats:
+            return jsonify({'error': 'SSD not found'}), 404
+
+        # Get temperature statistics (daily, weekly, monthly max)
+        temp_stats_query = """
+        SELECT
+            MAX(CASE WHEN timestamp >= today() THEN value END) as max_temp_today,
+            MAX(CASE WHEN timestamp >= today() - INTERVAL 7 DAY THEN value END) as max_temp_week,
+            MAX(CASE WHEN timestamp >= today() - INTERVAL 30 DAY THEN value END) as max_temp_month,
+            MIN(CASE WHEN timestamp >= today() - INTERVAL 30 DAY THEN value END) as min_temp_month,
+            AVG(CASE WHEN timestamp >= today() - INTERVAL 7 DAY THEN value END) as avg_temp_week
+        FROM otel_metrics
+        WHERE resource_attributes['hostname'] = %s
+        AND attributes['device'] = %s
+        AND metric_name = 'ssd.temperature'
+        """
+
+        temp_stats = client.query(temp_stats_query, [hostname, device]).result_rows
+
+        # Get recent temperature history for chart (last 7 days)
+        temp_history_query = """
+        SELECT
+            timestamp,
+            value as temperature
+        FROM otel_metrics
+        WHERE resource_attributes['hostname'] = %s
+        AND attributes['device'] = %s
+        AND metric_name = 'ssd.temperature'
+        AND timestamp >= now() - INTERVAL 7 DAY
+        ORDER BY timestamp
+        """
+
+        temp_history = client.query(temp_history_query, [hostname, device]).result_rows
+
+        # Get wear level history
+        wear_history_query = """
+        SELECT
+            timestamp,
+            value as wear_level
+        FROM otel_metrics
+        WHERE resource_attributes['hostname'] = %s
+        AND attributes['device'] = %s
+        AND metric_name = 'ssd.wear_leveling'
+        AND timestamp >= now() - INTERVAL 30 DAY
+        ORDER BY timestamp
+        """
+
+        wear_history = client.query(wear_history_query, [hostname, device]).result_rows
+
+        # Format response
+        current = current_stats[0]
+        temps = temp_stats[0] if temp_stats else [None] * 5
+
+        response = {
+            'drive_info': {
+                'hostname': current[0],
+                'device': current[1],
+                'model': current[2],
+                'last_update': current[3].isoformat() if current[3] else None,
+                'current_temperature': current[4],
+                'power_on_hours': current[5],
+                'wear_level': current[6],
+                'health_status': current[7],
+                'available_spare': current[8],
+                'available_spare_threshold': current[9],
+                'power_cycles': current[10],
+                'unsafe_shutdowns': current[11],
+                'media_errors': current[12],
+                'serial_number': current[13],
+                'firmware_version': current[14]
+            },
+            'temperature_stats': {
+                'max_today': temps[0],
+                'max_week': temps[1],
+                'max_month': temps[2],
+                'min_month': temps[3],
+                'avg_week': round(temps[4], 1) if temps[4] else None
+            },
+            'temperature_history': [
+                {'timestamp': row[0].isoformat(), 'temperature': row[1]}
+                for row in temp_history
+            ],
+            'wear_history': [
+                {'timestamp': row[0].isoformat(), 'wear_level': row[1]}
+                for row in wear_history
+            ]
+        }
+
+        return jsonify(response)
+
+    except Exception as e:
+        logger.error(f"Failed to get SSD details: {e}")
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/ssd/<hostname>/<device>')
+def ssd_detail_page(hostname, device):
+    """Render detailed SSD stats page"""
+    return render_template('ssd_detail.html', hostname=hostname, device=device)
+
+@app.route('/api/ssd/temperature-stats')
+def get_ssd_temperature_stats():
+    """Get temperature statistics for all SSDs"""
+    client = get_clickhouse_client()
+    if not client:
+        return jsonify({'error': 'Database connection failed'}), 500
+
+    try:
+        query = """
+        SELECT
+            resource_attributes['hostname'] as hostname,
+            attributes['device'] as device,
+            attributes['model'] as model,
+            MAX(CASE WHEN timestamp >= today() THEN value END) as max_temp_today,
+            MAX(CASE WHEN timestamp >= today() - INTERVAL 7 DAY THEN value END) as max_temp_week,
+            MAX(CASE WHEN timestamp >= today() - INTERVAL 30 DAY THEN value END) as max_temp_month,
+            argMax(value, timestamp) as current_temp,
+            MAX(timestamp) as last_update
+        FROM otel_metrics
+        WHERE metric_name = 'ssd.temperature'
+        AND timestamp >= today() - INTERVAL 30 DAY
+        GROUP BY hostname, device, model
+        ORDER BY hostname, device
+        """
+
+        result = client.query(query).result_rows
+
+        drives = []
+        for row in result:
+            drives.append({
+                'hostname': row[0],
+                'device': row[1],
+                'model': row[2],
+                'max_temp_today': row[3],
+                'max_temp_week': row[4],
+                'max_temp_month': row[5],
+                'current_temp': row[6],
+                'last_update': row[7].isoformat() if row[7] else None
+            })
+
+        return jsonify(drives)
+
+    except Exception as e:
+        logger.error(f"Failed to get temperature stats: {e}")
+        return jsonify({'error': str(e)}), 500
+
 if __name__ == '__main__':
     # Development server
     app.run(host='0.0.0.0', port=5000, debug=True)
