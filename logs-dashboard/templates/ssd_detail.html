@@ -294,7 +294,11 @@
                         data: [],
                         borderColor: '#dc3545',
                         backgroundColor: '#dc354520',
-                        tension: 0.1
+                        tension: 0.8,
+                        pointRadius: 1,
+                        pointHoverRadius: 4,
+                        borderWidth: 2,
+                        fill: false
                     }]
                 },
                 options: {
@@ -331,7 +335,11 @@
                         data: [],
                         borderColor: '#ffc107',
                         backgroundColor: '#ffc10720',
-                        tension: 0.1
+                        tension: 0.8,
+                        pointRadius: 1,
+                        pointHoverRadius: 4,
+                        borderWidth: 2,
+                        fill: false
                     }]
                 },
                 options: {
@@ -490,11 +498,59 @@
         }
 
         function updateCharts(tempHistory, wearHistory) {
-            // Update temperature chart
-            tempChart.data.datasets[0].data = tempHistory.map(point => ({
+            // Apply aggressive multi-stage smoothing to temperature data
+            let tempData = tempHistory.map(point => ({
                 x: new Date(point.timestamp),
                 y: point.temperature
             }));
+
+            // Stage 1: Apply weighted moving average
+            if (tempData.length > 2) {
+                const smoothedData = [];
+                const windowSize = Math.min(30, Math.max(10, Math.floor(tempData.length / 3))); // Very large window
+
+                for (let i = 0; i < tempData.length; i++) {
+                    const start = Math.max(0, i - Math.floor(windowSize / 2));
+                    const end = Math.min(tempData.length, i + Math.floor(windowSize / 2) + 1);
+                    const window = tempData.slice(start, end);
+
+                    // Weighted moving average - give more weight to recent points
+                    let weightedSum = 0;
+                    let weightTotal = 0;
+
+                    for (let j = 0; j < window.length; j++) {
+                        const weight = j + 1; // Linear weight: 1, 2, 3, ...
+                        weightedSum += window[j].y * weight;
+                        weightTotal += weight;
+                    }
+
+                    const avgTemp = weightedSum / weightTotal;
+
+                    smoothedData.push({
+                        x: tempData[i].x,
+                        y: avgTemp
+                    });
+                }
+                tempData = smoothedData;
+            }
+
+            // Stage 2: Apply exponential smoothing for even smoother curves
+            if (tempData.length > 1) {
+                const alpha = 0.1; // Smoothing factor (lower = smoother)
+                const exponentialSmoothed = [tempData[0]]; // Start with first point
+
+                for (let i = 1; i < tempData.length; i++) {
+                    const smoothedValue = alpha * tempData[i].y + (1 - alpha) * exponentialSmoothed[i-1].y;
+                    exponentialSmoothed.push({
+                        x: tempData[i].x,
+                        y: Math.round(smoothedValue * 10) / 10 // Round to 1 decimal place
+                    });
+                }
+                tempData = exponentialSmoothed;
+            }
+
+            // Update temperature chart
+            tempChart.data.datasets[0].data = tempData;
             tempChart.update();
 
             // Update wear chart

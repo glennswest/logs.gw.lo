@@ -11,6 +11,7 @@ from datetime import datetime, timedelta
 import logging
 import os
 import glob
+from pathlib import Path
 
 # Configure logging - reduce verbosity
 logging.basicConfig(level=logging.WARNING)
@@ -19,7 +20,18 @@ logger = logging.getLogger(__name__)
 # Suppress werkzeug HTTP request logs
 logging.getLogger('werkzeug').setLevel(logging.WARNING)
 
+# Load version from VERSION file
+def get_version():
+    try:
+        version_file = Path(__file__).parent.parent / 'VERSION'
+        if version_file.exists():
+            return version_file.read_text().strip()
+        return "1.0.0-dev"
+    except Exception:
+        return "1.0.0-dev"
+
 app = Flask(__name__)
+APP_VERSION = get_version()
 
 # ClickHouse configuration
 CLICKHOUSE_HOST = os.environ.get('CLICKHOUSE_HOST', 'localhost')
@@ -539,6 +551,8 @@ def get_ssd_metrics():
                 resource_attributes['hostname'] as hostname,
                 attributes['device'] as device,
                 attributes['model'] as model,
+                attributes['serial_number'] as serial_number,
+                attributes['firmware_version'] as firmware_version,
                 metric_name,
                 value,
                 timestamp,
@@ -556,6 +570,8 @@ def get_ssd_metrics():
             any(CASE WHEN metric_name = 'ssd.power_on_hours' THEN value END) as power_on_hours,
             any(CASE WHEN metric_name = 'ssd.wear_leveling' THEN value END) as wear_leveling_count,
             any(CASE WHEN metric_name = 'ssd.health_status' THEN CASE WHEN value = 1 THEN 'PASSED' ELSE 'FAILED' END END) as health_status,
+            any(CASE WHEN metric_name = 'ssd.info' THEN serial_number END) as serial_number,
+            any(CASE WHEN metric_name = 'ssd.info' THEN firmware_version END) as firmware_version,
             max(timestamp) as timestamp
         FROM latest_ssd_metrics
         WHERE rn = 1
@@ -576,7 +592,9 @@ def get_ssd_metrics():
                 'power_on_hours': int(row[4]) if row[4] else None,
                 'wear_leveling_count': round(float(row[5]), 1) if row[5] else None,
                 'health_status': str(row[6]) if row[6] else 'Unknown',
-                'timestamp': row[7].isoformat() if row[7] else datetime.now().isoformat()
+                'serial_number': str(row[7]) if row[7] else 'N/A',
+                'firmware_version': str(row[8]) if row[8] else 'N/A',
+                'timestamp': row[9].isoformat() if row[9] else datetime.now().isoformat()
             })
 
         return jsonify(ssd_metrics)
@@ -601,33 +619,53 @@ def get_ssd_timeseries():
         if hostname_filter:
             hostname_condition = f"AND resource_attributes['hostname'] = '{hostname_filter}'"
 
-        # Get SSD metrics over time
+        # Use a single query with conditional aggregation to properly handle mixed data
         query = f"""
         SELECT
             timestamp,
             resource_attributes['hostname'] as hostname,
             attributes['device'] as device,
             metric_name,
-            value
+            any(CASE WHEN metric_name = 'ssd.temperature' THEN value END) as temperature,
+            any(CASE WHEN metric_name = 'ssd.wear_leveling' THEN value END) as wear_leveling_count
         FROM otel_metrics
         WHERE metric_name IN ('ssd.temperature', 'ssd.wear_leveling')
         AND timestamp >= now() - INTERVAL {hours} HOUR
         {hostname_condition}
+        GROUP BY timestamp, hostname, device, metric_name
         ORDER BY timestamp, hostname, device, metric_name
         """
 
         result = client.query(query)
 
+        # Process the results to create separate records for each metric type
         timeseries = []
         for row in result.result_rows:
-            timeseries.append({
-                'timestamp': row[0].isoformat() if row[0] else datetime.now().isoformat(),
-                'hostname': str(row[1]) if row[1] else 'unknown',
-                'device': str(row[2]) if row[2] else 'unknown',
-                'metric_name': str(row[3]) if row[3] else '',
-                'temperature': float(row[4]) if row[3] == 'ssd.temperature' and row[4] else None,
-                'wear_leveling_count': float(row[4]) if row[3] == 'ssd.wear_leveling' and row[4] else None
-            })
+            timestamp_iso = row[0].isoformat() if row[0] else datetime.now().isoformat()
+            hostname = str(row[1]) if row[1] else 'unknown'
+            device = str(row[2]) if row[2] else 'unknown'
+            metric_name = str(row[3]) if row[3] else ''
+            temperature = float(row[4]) if row[4] is not None else None
+            wear_count = float(row[5]) if row[5] is not None else None
+
+            if metric_name == 'ssd.temperature' and temperature is not None:
+                timeseries.append({
+                    'timestamp': timestamp_iso,
+                    'hostname': hostname,
+                    'device': device,
+                    'metric_name': 'ssd.temperature',
+                    'temperature': temperature,
+                    'wear_leveling_count': None
+                })
+            elif metric_name == 'ssd.wear_leveling' and wear_count is not None:
+                timeseries.append({
+                    'timestamp': timestamp_iso,
+                    'hostname': hostname,
+                    'device': device,
+                    'metric_name': 'ssd.wear_leveling',
+                    'temperature': None,
+                    'wear_leveling_count': wear_count
+                })
 
         return jsonify(timeseries)
 
@@ -772,13 +810,46 @@ def health_check():
     """Health check endpoint"""
     client = get_clickhouse_client()
     if not client:
-        return jsonify({'status': 'unhealthy', 'message': 'Database connection failed'}), 500
+        return jsonify({'status': 'unhealthy', 'message': 'Database connection failed', 'version': APP_VERSION}), 500
 
     try:
         result = client.query("SELECT 1")
-        return jsonify({'status': 'healthy', 'timestamp': datetime.now().isoformat()})
+        return jsonify({'status': 'healthy', 'version': APP_VERSION, 'timestamp': datetime.now().isoformat()})
     except Exception as e:
-        return jsonify({'status': 'unhealthy', 'message': str(e)}), 500
+        return jsonify({'status': 'unhealthy', 'message': str(e), 'version': APP_VERSION}), 500
+
+@app.route('/api/version')
+def version():
+    """Get application version information"""
+    try:
+        # Get git commit info if available
+        git_info = {}
+        try:
+            git_hash = os.popen('git rev-parse --short HEAD 2>/dev/null').read().strip()
+            git_branch = os.popen('git branch --show-current 2>/dev/null').read().strip()
+            git_date = os.popen('git log -1 --format=%cd --date=iso 2>/dev/null').read().strip()
+
+            if git_hash:
+                git_info = {
+                    'commit': git_hash,
+                    'branch': git_branch or 'unknown',
+                    'date': git_date or 'unknown'
+                }
+        except Exception:
+            pass
+
+        return jsonify({
+            'version': APP_VERSION,
+            'git': git_info,
+            'timestamp': datetime.now().isoformat()
+        })
+
+    except Exception as e:
+        return jsonify({
+            'error': str(e),
+            'version': APP_VERSION,
+            'timestamp': datetime.now().isoformat()
+        }), 500
 
 @app.route('/api/metrics/ingest', methods=['POST'])
 def ingest_metrics():

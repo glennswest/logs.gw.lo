@@ -192,6 +192,19 @@ function initializeCharts() {
                         }
                     }
                 }
+            },
+            elements: {
+                line: {
+                    tension: 0.3 // Default tension for smoother lines
+                },
+                point: {
+                    radius: 2, // Smaller default points
+                    hoverRadius: 4
+                }
+            },
+            interaction: {
+                intersect: false,
+                mode: 'index'
             }
         }
     });
@@ -426,7 +439,7 @@ function updateSSDTable(ssdMetrics) {
     const tbody = document.getElementById('ssdTable');
 
     if (!ssdMetrics || ssdMetrics.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="10" class="text-center text-muted">No SSD data available</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9" class="text-center text-muted">No SSD data available</td></tr>';
         updateSSDSummaryCards([]);
         return;
     }
@@ -452,10 +465,9 @@ function updateSSDTable(ssdMetrics) {
                         </a>
                     </td>
                     <td>${ssd.model || 'Unknown'}</td>
+                    <td class="text-muted small">${ssd.serial_number || 'N/A'}</td>
+                    <td class="text-muted small">${ssd.firmware_version || 'N/A'}</td>
                     <td class="${getTemperatureClass(ssd.temperature)}">${ssd.temperature || 'N/A'}°C</td>
-                    <td class="text-warning small">${tempStat.max_temp_today || 'N/A'}°C</td>
-                    <td class="text-info small">${tempStat.max_temp_week || 'N/A'}°C</td>
-                    <td class="text-danger small">${tempStat.max_temp_month || 'N/A'}°C</td>
                     <td>${ssd.power_on_hours || 'N/A'}</td>
                     <td class="${getWearClass(ssd.wear_leveling_count)}">${ssd.wear_leveling_count || 'N/A'}%</td>
                     <td class="${getHealthClass(ssd.health_status)}">${ssd.health_status || 'Unknown'}</td>
@@ -477,10 +489,9 @@ function updateSSDTable(ssdMetrics) {
                     </a>
                 </td>
                 <td>${ssd.model || 'Unknown'}</td>
+                <td class="text-muted small">${ssd.serial_number || 'N/A'}</td>
+                <td class="text-muted small">${ssd.firmware_version || 'N/A'}</td>
                 <td class="${getTemperatureClass(ssd.temperature)}">${ssd.temperature || 'N/A'}°C</td>
-                <td>N/A</td>
-                <td>N/A</td>
-                <td>N/A</td>
                 <td>${ssd.power_on_hours || 'N/A'}</td>
                 <td class="${getWearClass(ssd.wear_leveling_count)}">${ssd.wear_leveling_count || 'N/A'}%</td>
                 <td class="${getHealthClass(ssd.health_status)}">${ssd.health_status || 'Unknown'}</td>
@@ -646,18 +657,55 @@ function updateSSDCharts(timeSeriesData) {
 
     // Update SSD Temperature Chart
     if (charts.ssdTemp) {
-        const tempDatasets = Object.keys(ssdData).map(deviceKey => ({
-            label: deviceKey,
-            data: ssdData[deviceKey]
+        const tempDatasets = Object.keys(ssdData).map(deviceKey => {
+            // Filter and sort temperature data for smoother lines
+            const rawTempPoints = ssdData[deviceKey]
                 .filter(m => m.temperature != null && m.temperature > 0) // Only include valid temperatures
+                .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp)) // Ensure proper time ordering
                 .map(m => ({
                     x: new Date(m.timestamp),
                     y: m.temperature
-                })),
-            borderColor: colors[colorIndex++],
-            backgroundColor: colors[colorIndex - 1] + '20',
-            tension: 0.1
-        }));
+                }));
+
+            // Apply stronger moving average for much smoother visualization (window of 20 points)
+            const smoothedPoints = [];
+            const windowSize = 20;
+
+            for (let i = 0; i < rawTempPoints.length; i++) {
+                const start = Math.max(0, i - Math.floor(windowSize / 2));
+                const end = Math.min(rawTempPoints.length, i + Math.floor(windowSize / 2) + 1);
+                const window = rawTempPoints.slice(start, end);
+
+                // Weighted moving average - give more weight to recent points
+                let weightedSum = 0;
+                let weightTotal = 0;
+
+                for (let j = 0; j < window.length; j++) {
+                    const weight = j + 1; // Linear weight: 1, 2, 3, ...
+                    weightedSum += window[j].y * weight;
+                    weightTotal += weight;
+                }
+
+                const avgTemp = weightedSum / weightTotal;
+
+                smoothedPoints.push({
+                    x: rawTempPoints[i].x,
+                    y: Math.round(avgTemp * 10) / 10 // Round to 1 decimal place
+                });
+            }
+
+            return {
+                label: deviceKey,
+                data: smoothedPoints,
+                borderColor: colors[colorIndex++],
+                backgroundColor: colors[colorIndex - 1] + '20',
+                tension: 0.4, // Higher tension for even smoother curves
+                pointRadius: 1, // Very small points for cleaner look
+                pointHoverRadius: 4, // Slightly larger on hover
+                borderWidth: 2,
+                fill: false
+            };
+        });
         charts.ssdTemp.data.datasets = tempDatasets;
         charts.ssdTemp.update();
     }
@@ -665,18 +713,28 @@ function updateSSDCharts(timeSeriesData) {
     // Update SSD Wear Chart
     if (charts.ssdWear) {
         colorIndex = 0;
-        const wearDatasets = Object.keys(ssdData).map(deviceKey => ({
-            label: deviceKey,
-            data: ssdData[deviceKey]
+        const wearDatasets = Object.keys(ssdData).map(deviceKey => {
+            // Filter and sort wear data for smoother lines
+            const wearPoints = ssdData[deviceKey]
                 .filter(m => m.wear_leveling_count != null && m.wear_leveling_count >= 0) // Include 0 wear but not null
+                .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp)) // Ensure proper time ordering
                 .map(m => ({
                     x: new Date(m.timestamp),
                     y: m.wear_leveling_count
-                })),
-            borderColor: colors[colorIndex++],
-            backgroundColor: colors[colorIndex - 1] + '20',
-            tension: 0.1
-        }));
+                }));
+
+            return {
+                label: deviceKey,
+                data: wearPoints,
+                borderColor: colors[colorIndex++],
+                backgroundColor: colors[colorIndex - 1] + '20',
+                tension: 0.3, // Increased tension for smoother curves
+                pointRadius: 2, // Smaller points
+                pointHoverRadius: 4, // Slightly larger on hover
+                borderWidth: 2,
+                fill: false
+            };
+        });
         charts.ssdWear.data.datasets = wearDatasets;
         charts.ssdWear.update();
     }
@@ -684,18 +742,28 @@ function updateSSDCharts(timeSeriesData) {
     // Update SSD Power On Hours Chart
     if (charts.ssdPower) {
         colorIndex = 0;
-        const powerDatasets = Object.keys(ssdData).map(deviceKey => ({
-            label: deviceKey,
-            data: ssdData[deviceKey]
+        const powerDatasets = Object.keys(ssdData).map(deviceKey => {
+            // Filter and sort power data for smoother lines
+            const powerPoints = ssdData[deviceKey]
                 .filter(m => m.power_on_hours != null && m.power_on_hours >= 0) // Include 0 hours but not null
+                .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp)) // Ensure proper time ordering
                 .map(m => ({
                     x: new Date(m.timestamp),
                     y: m.power_on_hours
-                })),
-            borderColor: colors[colorIndex++],
-            backgroundColor: colors[colorIndex - 1] + '20',
-            tension: 0.1
-        }));
+                }));
+
+            return {
+                label: deviceKey,
+                data: powerPoints,
+                borderColor: colors[colorIndex++],
+                backgroundColor: colors[colorIndex - 1] + '20',
+                tension: 0.3, // Increased tension for smoother curves
+                pointRadius: 2, // Smaller points
+                pointHoverRadius: 4, // Slightly larger on hover
+                borderWidth: 2,
+                fill: false
+            };
+        });
         charts.ssdPower.data.datasets = powerDatasets;
         charts.ssdPower.update();
     }
